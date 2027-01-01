@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using PhotoMarket.Core;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 
@@ -16,6 +17,8 @@ public sealed partial class MediaTile : UserControl
 {
     private const uint PreviewSize = 256;
 
+    private SoftwareBitmapSource? _bitmap;
+
     public MediaTile() => InitializeComponent();
 
     public MediaItem? Item { get; private set; }
@@ -24,7 +27,7 @@ public sealed partial class MediaTile : UserControl
     public async Task ShowAsync(MediaItem? item)
     {
         Item = item;
-        Preview.Source = null;
+        Show(null);
         FileName.Text = item?.Name ?? "";
         SizeLabel.Text = item?.SizeText ?? "";
         ToolTipService.SetToolTip(this, item?.Name);
@@ -42,14 +45,30 @@ public sealed partial class MediaTile : UserControl
             using var thumbnail = await file.GetThumbnailAsync(mode, PreviewSize, ThumbnailOptions.ResizeThumbnail);
             if (thumbnail is null || !ReferenceEquals(Item, item))
                 return;
-            var bitmap = new BitmapImage();
-            Preview.Source = bitmap;
-            await bitmap.SetSourceAsync(thumbnail);
+            // Not BitmapImage: with it WinUI closes the program with 0xC000027B on some large folders, and the error cannot be caught.
+            var decoder = await BitmapDecoder.CreateAsync(thumbnail);
+            using var pixels = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+            if (!ReferenceEquals(Item, item))
+                return;
+            var bitmap = new SoftwareBitmapSource();
+            await bitmap.SetBitmapAsync(pixels);
+            if (ReferenceEquals(Item, item))
+                Show(bitmap);
+            else
+                bitmap.Dispose();
         }
         catch (Exception ex)
         {
             // The file is gone or has no preview: the tile keeps its name, this is no reason to stop.
             Debug.WriteLine($"Превью {item.Path}: {ex.Message}");
         }
+    }
+
+    // The pixels are outside the .NET heap, so without Dispose they would pile up while thousands of files are scrolled.
+    private void Show(SoftwareBitmapSource? bitmap)
+    {
+        Preview.Source = bitmap;
+        _bitmap?.Dispose();
+        _bitmap = bitmap;
     }
 }

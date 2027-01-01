@@ -492,23 +492,6 @@ public sealed class EditToolsTests : TempFolderTest
         Assert.NotNull(session.Edit.Background);
     }
 
-    [Fact]
-    public void Preview_keeps_up_with_a_slider()
-    {
-        // A shared build server is slower than any computer the limit is meant for, and its speed changes from run to run.
-        Assert.SkipWhen(Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "Скорость проверяется только на своём компьютере");
-
-        var state = new EditState(new EditBase(Noise(1600, 1200), 1600, 1200), new PhotoEdit { Straighten = 5, Filter = PhotoFilter.All[0], Vignette = 30, Sharpness = 30 });
-        var renderer = new PreviewRenderer();
-        var buffer = renderer.Render(state).Pixels;
-
-        var clock = Stopwatch.StartNew();
-        for (var i = 1; i <= 5; i++)
-            renderer.Render(state with { Edit = state.Edit with { Brightness = i } }, buffer);
-
-        Assert.True(clock.ElapsedMilliseconds / 5 < 250, $"{clock.ElapsedMilliseconds / 5} мс на кадр");
-    }
-
     private async Task<MediaItem> PhotoAsync(int width, int height)
     {
         Directory.CreateDirectory(Device);

@@ -2,6 +2,11 @@
 
 The section with the version number becomes the release description and is shown in the program's update window.
 
+## 1.1.1
+
+- The program no longer closes by itself when the sandbox has many photos.
+- Thumbnails that are scrolled off the screen free their memory at once.
+
 ## 1.1.0
 
 - Whole folders can be added to the sandbox, by choosing or dragging them. They keep their name and subfolders and are listed in the side panel.
