@@ -4,13 +4,13 @@ using PhotoMarket.Core;
 namespace PhotoMarket.App;
 
 /// <summary>Downloaded AI models: switching to another version and deleting.</summary>
-public sealed partial class ModelsDialog : ContentDialog
+public sealed partial class ModelsView : UserControl
 {
     private readonly AiModelStore _store;
     private readonly List<ModelCard> _cards = [];
     private CancellationTokenSource? _download;
 
-    public ModelsDialog(AiModelStore store)
+    public ModelsView(AiModelStore store)
     {
         _store = store;
         InitializeComponent();
@@ -28,11 +28,10 @@ public sealed partial class ModelsDialog : ContentDialog
                 _ => ObjectsVersions,
             }).Children.Add(card);
         }
-        Closed += (_, _) => _download?.Cancel();
-        Update();
+        Refresh();
     }
 
-    private void Update()
+    public void Refresh()
     {
         foreach (var card in _cards)
         {
@@ -55,7 +54,7 @@ public sealed partial class ModelsDialog : ContentDialog
         {
             if (!_store.IsInstalled(card.Model))
             {
-                Update();
+                Refresh();
                 card.ShowDownload(0);
                 await _store.DownloadAsync(card.Model, new Progress<double>(f =>
                 {
@@ -73,7 +72,7 @@ public sealed partial class ModelsDialog : ContentDialog
         finally
         {
             _download = null;
-            Update();
+            Refresh();
         }
     }
 
@@ -88,7 +87,7 @@ public sealed partial class ModelsDialog : ContentDialog
         {
             ShowFailure($"Не удалось удалить файл модели. {ex.Message}");
         }
-        Update();
+        Refresh();
     }
 
     private void ShowFailure(string text)

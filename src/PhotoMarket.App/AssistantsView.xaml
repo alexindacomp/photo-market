@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="PhotoMarket.App.AssistantsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:PhotoMarket.App">
+    <StackPanel Spacing="12">
+        <TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
+
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="16">
+                <TextBlock Style="{StaticResource SectionTextStyle}" Text="Claude Desktop" />
+                <local:GuideStep Title="Создайте файл расширения" Number="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Он появится в папке «Загрузки»." TextWrapping="Wrap" />
+                        <Button x:Name="CreateButton" Click="OnCreateExtension" Content="Создать файл расширения" />
+                    </StackPanel>
+                </local:GuideStep>
+                <local:GuideStep Title="Перетащите файл в окно Claude Desktop" Number="2">
+                    <TextBlock Text="Если окно установки не появилось, выберите файл в настройках: Extensions, Advanced settings, Install Extension." TextWrapping="Wrap" />
+                </local:GuideStep>
+                <local:GuideStep Title="Подтвердите установку и начните новый чат" Number="3">
+                    <TextBlock Text="Если инструментов не видно, перезапустите Claude." TextWrapping="Wrap" />
+                </local:GuideStep>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="16">
+                <TextBlock Style="{StaticResource SectionTextStyle}" Text="ChatGPT" />
+                <local:GuideStep Title="Добавьте сервер" Number="1">
+                    <TextBlock Text="В ChatGPT для Windows откройте настройки, раздел MCP servers, и нажмите Add server." TextWrapping="Wrap" />
+                </local:GuideStep>
+                <local:GuideStep Title="Вставьте команду" Number="2">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Выберите STDIO, назовите сервер photomarket и вставьте эту команду:" TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="Command" AutomationProperties.Name="Команда сервера" IsReadOnly="True" />
+                            <Button x:Name="CopyButton" Grid.Column="1" Click="OnCopyCommand" Content="Копировать" />
+                        </Grid>
+                    </StackPanel>
+                </local:GuideStep>
+                <local:GuideStep Title="Сохраните и нажмите Restart" Number="3" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock Style="{StaticResource HintTextStyle}" Text="Чат увидит имена файлов в сендбоксе и на подключённых накопителях, а уменьшенные копии фото, которые он откроет, уйдут в Claude или ChatGPT. Остальные папки ему недоступны. Удалять файлы и менять оригиналы он не может." />
+    </StackPanel>
+</UserControl>

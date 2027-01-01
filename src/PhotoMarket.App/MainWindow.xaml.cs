@@ -137,18 +137,6 @@ public sealed partial class MainWindow : Window
             await ViewModel.CompressSelectionAsync(dialog.Options);
     }
 
-    private async Task OpenMenuWindowAsync(object item)
-    {
-        if (ReferenceEquals(item, ConnectItem))
-            await new ConnectAiDialog(GetServerEnvironment()) { XamlRoot = Root.XamlRoot }.ShowAsync();
-        else if (ReferenceEquals(item, AccountsItem))
-            await ShowAccountsAsync();
-        else if (ReferenceEquals(item, ModelsItem))
-            await new ModelsDialog(_models) { XamlRoot = Root.XamlRoot }.ShowAsync();
-        else
-            await OpenUpdateAsync();
-    }
-
     /// <summary>Settings that make the MCP server work with the same folders as the window.</summary>
     private Dictionary<string, string> GetServerEnvironment()
     {
@@ -162,14 +150,11 @@ public sealed partial class MainWindow : Window
         return environment;
     }
 
-    private async Task ShowAccountsAsync() =>
-        await new AccountsDialog(_secrets, _gmail, _google, AppWindow.Id) { XamlRoot = Root.XamlRoot }.ShowAsync();
-
-    /// <summary>Returns the key. If there is none yet, opens the settings window first.</summary>
+    /// <summary>Returns the key. If there is none yet, asks for it first.</summary>
     private async Task<string?> GetKeyAsync(Secret secret)
     {
         if (_secrets[secret] is null)
-            await ShowAccountsAsync();
+            await ShowKeyAsync(secret);
         return _secrets[secret];
     }
 

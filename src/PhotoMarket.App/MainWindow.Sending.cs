@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 
     private async void OnCopyKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (EditorHost.Child is not null)
+        if (EditorHost.Child is not null || !ViewModel.ShowGallery) // On other pages the keys belong to the text fields.
             return;
         args.Handled = true;
         await CopyAsync();
@@ -66,7 +66,7 @@ public sealed partial class MainWindow
     private async Task SendMailAsync(IReadOnlyList<MediaItem> files)
     {
         if (_gmail.Address is null)
-            await ShowAccountsAsync();
+            await ShowGoogleAsync(() => _gmail.Address is not null);
         if (_gmail.Address is null)
             return;
         var dialog = new MailDialog(_gmail, files) { XamlRoot = Root.XamlRoot };

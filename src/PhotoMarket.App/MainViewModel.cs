@@ -48,6 +48,10 @@ public sealed partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowSources), nameof(ShowGallery), nameof(ShowEmptyText), nameof(ShowCommands))]
     public partial bool IsAdding { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSources), nameof(ShowGallery), nameof(ShowEmptyText), nameof(ShowCommands))]
+    public partial bool IsInSettings { get; set; }
+
     [ObservableProperty] public partial ObservableCollection<MediaItem> Items { get; private set; } = [];
     [ObservableProperty] public partial string CountText { get; private set; } = "";
     [ObservableProperty] public partial string SelectionText { get; private set; } = "";
@@ -82,8 +86,8 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsIdle => !IsBusy;
 
     /// <summary>An empty sandbox has nothing to show, so it offers to add files at once.</summary>
-    public bool ShowSources => IsAdding || (IsEmpty && _all.Count == 0 && Source == _sandboxSource);
-    public bool ShowGallery => !ShowSources;
+    public bool ShowSources => !IsInSettings && (IsAdding || (IsEmpty && _all.Count == 0 && Source == _sandboxSource));
+    public bool ShowGallery => !ShowSources && !IsInSettings;
     public bool ShowEmptyText => IsEmpty && ShowGallery;
     public bool ShowCommands => HasSelection && ShowGallery;
     public bool CanImportAll => !IsBusy && !IsEmpty;

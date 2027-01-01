@@ -9,8 +9,8 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>API keys and access to Google.</summary>
-public sealed partial class AccountsDialog : ContentDialog
+/// <summary>Access to Gmail, Google Drive and Google Photos, with instructions for setting it up.</summary>
+public sealed partial class GoogleView : UserControl
 {
     private const string NotRevoked =
         "Здесь доступ удалён, но Google не подтвердил его отзыв. Отзовите его на странице myaccount.google.com/connections.";
@@ -19,41 +19,41 @@ public sealed partial class AccountsDialog : ContentDialog
     private readonly Gmail _gmail;
     private readonly GoogleFiles _google;
     private readonly WindowId _window;
-    private readonly CancellationTokenSource _closed = new();
+    private CancellationTokenSource? _work;
 
-    public AccountsDialog(ISecrets secrets, Gmail gmail, GoogleFiles google, WindowId window)
+    public GoogleView(ISecrets secrets, Gmail gmail, GoogleFiles google, WindowId window)
     {
         _secrets = secrets;
         _gmail = gmail;
         _google = google;
         _window = window;
         InitializeComponent();
-        Closed += (_, _) => _closed.Cancel(); // There is no one left to show the Google sign-in to.
-        ShowKeys();
         ShowGoogle();
+        PersonalGuide.IsExpanded = GoogleClient.From(secrets) is null;
     }
 
-    private void ShowKeys()
+    /// <summary>The client or the sign-in has changed.</summary>
+    public event Action? Changed;
+
+    /// <summary>Shows what was changed in another place.</summary>
+    public void Refresh()
     {
-        Show(ClaudeKey, DeleteClaudeKey, Secret.ClaudeKey);
-        Show(OpenAiKey, DeleteOpenAiKey, Secret.OpenAiKey);
-
-        void Show(PasswordBox box, Button delete, Secret secret)
-        {
-            var saved = _secrets[secret] is not null;
-            box.PlaceholderText = saved ? "Ключ сохранён. Вставьте новый, чтобы заменить" : "Вставьте ключ";
-            delete.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
-        }
+        if (_work is null)
+            ShowGoogle();
     }
+
+    /// <summary>There is no one left to show the Google sign-in to.</summary>
+    public void Abandon() => _work?.Cancel();
 
     private void ShowGoogle()
     {
         var address = _gmail.Address;
         var hasClient = GoogleClient.From(_secrets) is not null;
-        ClientStatus.Text = hasClient ? "Файл клиента сохранён." : "Один раз настройте доступ, и заработают все три сервиса.";
+        ClientStatus.Text = hasClient ? "Файл клиента сохранён, он общий для почты, Диска и Фото. Если выберете другой, войти нужно будет заново." : "Один раз создайте клиент по инструкции ниже и выберите его файл, и заработают все три сервиса.";
         MailStatus.Text = address is not null ? $"Подключена почта: {address}" : hasClient ? "Войдите, чтобы отправлять письма." : "Сначала выберите файл клиента.";
         PhotosStatus.Text = _google.IsPhotosConnected ? "Google Фото подключены. Google Диск спрашивает доступ каждый раз."
             : hasClient ? "Всё готово. Нажмите «Добавить» и выберите Google Диск или Google Фото." : "Сначала выберите файл клиента.";
+        CancelSignIn.Visibility = Visibility.Collapsed;
         SignIn.Visibility = address is null ? Visibility.Visible : Visibility.Collapsed;
         SignOut.Visibility = address is null ? Visibility.Collapsed : Visibility.Visible;
         DisconnectPhotos.Visibility = _google.IsPhotosConnected ? Visibility.Visible : Visibility.Collapsed;
@@ -61,69 +61,46 @@ public sealed partial class AccountsDialog : ContentDialog
         SignIn.IsEnabled = hasClient;
     }
 
-    private void OnSave(ContentDialog sender, ContentDialogButtonClickEventArgs args)
-    {
-        Save(ClaudeKey, Secret.ClaudeKey);
-        Save(OpenAiKey, Secret.OpenAiKey);
-
-        void Save(PasswordBox box, Secret secret)
-        {
-            if (box.Password.Trim() is { Length: > 0 } key)
-                _secrets[secret] = key;
-        }
-    }
-
-    private void OnDeleteClaudeKey(object sender, RoutedEventArgs e) => Delete(Secret.ClaudeKey);
-
-    private void OnDeleteOpenAiKey(object sender, RoutedEventArgs e) => Delete(Secret.OpenAiKey);
-
-    private void Delete(Secret secret)
-    {
-        _secrets[secret] = null;
-        ShowKeys();
-    }
-
-    private async void OnPickClient(object sender, RoutedEventArgs e) => await RunAsync(ClientStatus, async () =>
+    private async void OnPickClient(object sender, RoutedEventArgs e) => await RunAsync(ClientStatus, async _ =>
     {
         var file = await new FileOpenPicker(_window) { FileTypeFilter = { ".json" } }.PickSingleFileAsync();
         if (file is null)
             return null;
-        var client = GoogleClient.Parse(await File.ReadAllTextAsync(file.Path));
-        _secrets[Secret.GoogleClientId] = client.Id;
-        _secrets[Secret.GoogleClientSecret] = client.Secret;
+        GoogleClient.Parse(await File.ReadAllTextAsync(file.Path)).Save(_secrets);
         return null;
     });
 
-    private async void OnSignIn(object sender, RoutedEventArgs e) => await RunAsync(MailStatus, async () =>
+    private async void OnSignIn(object sender, RoutedEventArgs e) => await RunAsync(MailStatus, async ct =>
     {
-        MailStatus.Text = "Жду вход в браузере… " + GoogleHelp.TestUsers + " Затем закройте это окно, откройте снова и войдите.";
+        MailStatus.Text = "Жду вход в браузере… " + GoogleHelp.TestUsers;
+        CancelSignIn.Visibility = Visibility.Visible;
         await _gmail.SignInAsync(GoogleClient.From(_secrets)!,
-            url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose(), _closed.Token);
+            url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose(), ct);
         return null;
     });
 
-    private async void OnSignOut(object sender, RoutedEventArgs e) => await RunAsync(MailStatus, async () =>
-        await _gmail.SignOutAsync(_closed.Token)
+    private void OnCancelSignIn(object sender, RoutedEventArgs e) => Abandon();
+
+    private async void OnSignOut(object sender, RoutedEventArgs e) => await RunAsync(MailStatus, async ct =>
+        await _gmail.SignOutAsync(ct)
             ? null
             : NotRevoked);
 
-    private async void OnDisconnectPhotos(object sender, RoutedEventArgs e) => await RunAsync(PhotosStatus, async () =>
-        await _google.DisconnectPhotosAsync(_closed.Token) ? null : NotRevoked);
+    private async void OnDisconnectPhotos(object sender, RoutedEventArgs e) => await RunAsync(PhotosStatus, async ct =>
+        await _google.DisconnectPhotosAsync(ct) ? null : NotRevoked);
 
     /// <param name="status">Where to show the text.</param>
     /// <param name="action">Returns text for the user, or null if the usual status is enough.</param>
-    private async Task RunAsync(TextBlock status, Func<Task<string?>> action)
+    private async Task RunAsync(TextBlock status, Func<CancellationToken, Task<string?>> action)
     {
         PickClient.IsEnabled = SignIn.IsEnabled = SignOut.IsEnabled = DisconnectPhotos.IsEnabled = false;
-        string? text;
+        using var work = _work = new CancellationTokenSource();
+        string? text = null;
         try
         {
-            text = await action();
+            text = await action(work.Token);
         }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
+        catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is ServiceException or IOException or UnauthorizedAccessException or COMException or Win32Exception)
         {
             text = ex.Message;
@@ -133,8 +110,10 @@ public sealed partial class AccountsDialog : ContentDialog
             ErrorLog.Write(ex);
             text = $"Непредвиденная ошибка. Подробности в {ErrorLog.FilePath}";
         }
+        _work = null;
         ShowGoogle();
         if (text is not null)
             status.Text = text;
+        Changed?.Invoke();
     }
 }

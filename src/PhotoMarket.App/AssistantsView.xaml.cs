@@ -7,12 +7,12 @@ using Windows.Storage;
 
 namespace PhotoMarket.App;
 
-public sealed partial class ConnectAiDialog : ContentDialog
+public sealed partial class AssistantsView : UserControl
 {
     private readonly string _server = Path.Combine(AppContext.BaseDirectory, ClaudeExtension.ServerFileName);
     private readonly Dictionary<string, string> _environment;
 
-    public ConnectAiDialog(Dictionary<string, string> environment)
+    public AssistantsView(Dictionary<string, string> environment)
     {
         InitializeComponent();
         _environment = environment;

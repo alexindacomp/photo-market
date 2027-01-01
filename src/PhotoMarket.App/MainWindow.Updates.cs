@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 
     private async void StartUpdateChecks()
     {
-        VersionItem.Content = $"Версия {AppVersion.Text}";
+        AppTitleBar.Subtitle = AppVersion.Text;
         _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync();
         _updateTimer.Start();
         await CheckForUpdatesAsync();
@@ -42,29 +42,31 @@ public sealed partial class MainWindow
     {
         var isNew = update is not null && update.Version != _update?.Version;
         _update = update;
-        UpdateBadge.Visibility = update is null ? Visibility.Collapsed : Visibility.Visible;
-        VersionItem.Content = update is null ? $"Версия {AppVersion.Text}" : $"Обновить до {update.Version}";
+        UpdateBadge.Visibility = SettingsBadge.Visibility = update is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateItem.Content = update is null ? "Обновления" : $"Обновить до {update.Version}";
         if (update is null)
             UpdateBar.IsOpen = false;
-        else if (isNew) // A dismissed notice about the same version does not appear again.
+        else if (isNew && !ReferenceEquals(Nav.SelectedItem, UpdateItem)) // A dismissed notice about the same version does not appear again.
         {
             UpdateBar.Message = $"Вышла новая версия {update.Version}. У вас {AppVersion.Text}.";
             UpdateBar.IsOpen = true;
         }
     }
 
-    private async void OnOpenUpdate(object sender, RoutedEventArgs e) => await OpenUpdateAsync();
-
-    private async Task OpenUpdateAsync()
+    private void OnOpenUpdate(object sender, RoutedEventArgs e)
     {
-        var dialog = new UpdateDialog(_updater, _update, () => ViewModel.IsBusy) { XamlRoot = Root.XamlRoot };
-        if (await dialog.RunAsync())
-        {
-            Restart();
-            return;
-        }
-        if (dialog.Update is { } update)
-            ShowUpdate(update);
+        UpdateBar.IsOpen = false;
+        SettingsItem.IsExpanded = true;
+        Nav.SelectedItem = UpdateItem;
+    }
+
+    private UpdateView CreateUpdatePage()
+    {
+        var page = new UpdateView(_updater, () => ViewModel.IsBusy || EditorHost.Child is not null, () => ReferenceEquals(Nav.SelectedItem, UpdateItem));
+        page.Checked += ShowUpdate;
+        page.RestartRequested += Restart;
+        page.RestartPostponed += () => ViewModel.Notify("Обновление установлено. Перезапустите программу в разделе «Настройки → Обновления».", InfoBarSeverity.Success);
+        return page;
     }
 
     private void Restart()

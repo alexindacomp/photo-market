@@ -107,48 +107,71 @@
                         </ImageIcon>
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-            </NavigationView.MenuItems>
-            <NavigationView.FooterMenuItems>
-                <NavigationViewItem x:Name="AccountsItem" Content="Ключи и Google">
+                <!-- Not in the footer: WinUI does not give nested items enough height there. -->
+                <NavigationViewItemSeparator x:Name="DevicesEnd" />
+                <NavigationViewItem x:Name="SettingsItem" SelectsOnInvoked="False" Content="Настройки">
                     <NavigationViewItem.Icon>
                         <ImageIcon>
                             <ImageIcon.Source>
-                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-keys.svg" />
-                            </ImageIcon.Source>
-                        </ImageIcon>
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="ModelsItem" Content="AI-модели">
-                    <NavigationViewItem.Icon>
-                        <ImageIcon>
-                            <ImageIcon.Source>
-                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-models.svg" />
-                            </ImageIcon.Source>
-                        </ImageIcon>
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="ConnectItem" Content="Claude и ChatGPT">
-                    <NavigationViewItem.Icon>
-                        <ImageIcon>
-                            <ImageIcon.Source>
-                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-connect.svg" />
-                            </ImageIcon.Source>
-                        </ImageIcon>
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="VersionItem">
-                    <NavigationViewItem.Icon>
-                        <ImageIcon>
-                            <ImageIcon.Source>
-                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-version.svg" />
+                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-settings.svg" />
                             </ImageIcon.Source>
                         </ImageIcon>
                     </NavigationViewItem.Icon>
                     <NavigationViewItem.InfoBadge>
-                        <InfoBadge x:Name="UpdateBadge" Visibility="Collapsed" />
+                        <InfoBadge x:Name="SettingsBadge" Visibility="Collapsed" />
                     </NavigationViewItem.InfoBadge>
+                    <NavigationViewItem.MenuItems>
+                        <NavigationViewItem x:Name="GoogleItem" Content="Google">
+                            <NavigationViewItem.Icon>
+                                <ImageIcon>
+                                    <ImageIcon.Source>
+                                        <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-google.svg" />
+                                    </ImageIcon.Source>
+                                </ImageIcon>
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="KeysItem" Content="Ключи API">
+                            <NavigationViewItem.Icon>
+                                <ImageIcon>
+                                    <ImageIcon.Source>
+                                        <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-keys.svg" />
+                                    </ImageIcon.Source>
+                                </ImageIcon>
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="AssistantsItem" Content="Claude и ChatGPT">
+                            <NavigationViewItem.Icon>
+                                <ImageIcon>
+                                    <ImageIcon.Source>
+                                        <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-connect.svg" />
+                                    </ImageIcon.Source>
+                                </ImageIcon>
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="ModelsItem" Content="AI-модели">
+                            <NavigationViewItem.Icon>
+                                <ImageIcon>
+                                    <ImageIcon.Source>
+                                        <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-models.svg" />
+                                    </ImageIcon.Source>
+                                </ImageIcon>
+                            </NavigationViewItem.Icon>
+                        </NavigationViewItem>
+                        <NavigationViewItem x:Name="UpdateItem" Content="Обновления">
+                            <NavigationViewItem.Icon>
+                                <ImageIcon>
+                                    <ImageIcon.Source>
+                                        <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-version.svg" />
+                                    </ImageIcon.Source>
+                                </ImageIcon>
+                            </NavigationViewItem.Icon>
+                            <NavigationViewItem.InfoBadge>
+                                <InfoBadge x:Name="UpdateBadge" Visibility="Collapsed" />
+                            </NavigationViewItem.InfoBadge>
+                        </NavigationViewItem>
+                    </NavigationViewItem.MenuItems>
                 </NavigationViewItem>
-            </NavigationView.FooterMenuItems>
+            </NavigationView.MenuItems>
 
             <Grid AllowDrop="True" Background="Transparent" DragOver="OnDragOver" Drop="OnDrop" Padding="24,16,24,12">
                 <Grid.RowDefinitions>
@@ -224,6 +247,8 @@
                     Visibility="{x:Bind ViewModel.ShowEmptyText, Mode=OneWay}" />
 
                 <local:SourcesView x:Name="Sources" Grid.RowSpan="3" Visibility="{x:Bind ViewModel.ShowSources, Mode=OneWay}" />
+
+                <local:SettingsView x:Name="Settings" Grid.RowSpan="3" Visibility="{x:Bind ViewModel.IsInSettings, Mode=OneWay}" />
 
                 <StackPanel Grid.Row="3" Spacing="8">
                     <InfoBar x:Name="UpdateBar">

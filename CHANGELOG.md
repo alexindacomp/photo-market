@@ -2,6 +2,16 @@
 
 The section with the version number becomes the release description and is shown in the program's update window.
 
+## 1.2.0
+
+- A new "Settings" item in the side panel with pages for Google, API keys, Claude and ChatGPT, AI models and updates. They replace the separate windows, and a download goes on while another page is open.
+- The Google page has step-by-step instructions with links to every page you need in Google Cloud, and answers to common errors.
+- A simpler way to set up Google for one account: no test users and no repeated sign-in every 7 days.
+- When a key or Google access is missing in the middle of a task, only what is needed is asked for, and the task goes on by itself.
+- The sign-in to Gmail can be cancelled.
+- Choosing another client file asks to sign in again instead of failing with the old sign-in.
+- The version of the program is shown in the title bar.
+
 ## 1.1.2
 
 - The Google setup steps now include adding your address to Test users, and the sign-in explains the error 403.

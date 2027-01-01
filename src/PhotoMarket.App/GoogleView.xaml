@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="PhotoMarket.App.GoogleView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:PhotoMarket.App">
+    <StackPanel Spacing="12">
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource SectionTextStyle}" Text="Доступ к Google" />
+                <TextBlock x:Name="ClientStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                <Button x:Name="PickClient" Click="OnPickClient" Content="Выбрать файл клиента" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource SectionTextStyle}" Text="Gmail" />
+                <TextBlock x:Name="MailStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="SignIn" Click="OnSignIn" Content="Войти в Gmail" />
+                    <Button x:Name="CancelSignIn" Click="OnCancelSignIn" Content="Отменить вход" Visibility="Collapsed" />
+                    <Button x:Name="SignOut" Click="OnSignOut" Content="Отключить почту" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource HintTextStyle}" Text="Программа просит только право отправлять письма, читать почту она не может." />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource SectionTextStyle}" Text="Google Диск и Google Фото" />
+                <TextBlock x:Name="PhotosStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                <Button x:Name="DisconnectPhotos" Click="OnDisconnectPhotos" Content="Отключить Google Фото" />
+                <TextBlock Style="{StaticResource HintTextStyle}" Text="Программа видит только те файлы, которые вы выберете в окне Google." />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Margin="0,8,0,0" Spacing="4">
+            <TextBlock Style="{StaticResource SectionTextStyle}" Text="Как настроить доступ" />
+            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Google пускает программы к почте и файлам через клиент: файл JSON, который вы один раз создаёте в Google Cloud. Платить не нужно: если Google попросит карту или предложит пробный период, закройте это окно." TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Expander x:Name="PersonalGuide" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Для одного аккаунта: проще и без повторных входов">
+            <StackPanel Spacing="16">
+                <local:GuideStep Title="Создайте личное приложение" Number="1">
+                    <TextBlock TextWrapping="Wrap">Откройте <Hyperlink NavigateUri="https://console.cloud.google.com/auth/overview/personal">личный режим Google Cloud</Hyperlink> под тем аккаунтом, чья почта и файлы вам нужны. Войти в программу потом сможет только он. Название любое, например PhotoMarket. Если Google спросит тип приложения, выберите Desktop app.</TextBlock>
+                </local:GuideStep>
+                <local:GuideStep Title="Скачайте файл клиента" Number="2">
+                    <TextBlock Text="В окне «OAuth client created» нажмите Download JSON. Сделайте это сразу: когда окно закроется, скачать файл целиком уже нельзя." TextWrapping="Wrap" />
+                </local:GuideStep>
+                <local:GuideStep Title="Включите сервисы" Number="3">
+                    <TextBlock TextWrapping="Wrap">На каждой странице проверьте, что вверху выбран ваш новый проект, и нажмите Enable. Для писем: <Hyperlink NavigateUri="https://console.cloud.google.com/apis/library/gmail.googleapis.com">Gmail API</Hyperlink>. Для Диска: <Hyperlink NavigateUri="https://console.cloud.google.com/apis/library/drive.googleapis.com">Google Drive API</Hyperlink> и <Hyperlink NavigateUri="https://console.cloud.google.com/apis/library/picker.googleapis.com">Google Picker API</Hyperlink>. Для Фото: <Hyperlink NavigateUri="https://console.cloud.google.com/apis/library/photospicker.googleapis.com">Photos Picker API</Hyperlink>.</TextBlock>
+                </local:GuideStep>
+                <local:GuideStep Title="Добавьте файл в программу" Number="4">
+                    <TextBlock Text="Вверху этой страницы нажмите «Выбрать файл клиента» и укажите скачанный JSON. Затем нажмите «Войти в Gmail». Диск и Фото спросят доступ сами, когда вы будете добавлять из них файлы." TextWrapping="Wrap" />
+                </local:GuideStep>
+            </StackPanel>
+        </Expander>
+
+        <Expander x:Name="SharedGuide" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Для нескольких аккаунтов">
+            <StackPanel Spacing="16">
+                <local:GuideStep Title="Создайте проект" Number="1">
+                    <TextBlock TextWrapping="Wrap">Откройте <Hyperlink NavigateUri="https://console.cloud.google.com/projectcreate">новый проект в Google Cloud</Hyperlink>, введите название, например PhotoMarket, и нажмите Create. На следующих страницах следите, чтобы вверху был выбран этот проект.</TextBlock>
+                </local:GuideStep>
+                <local:GuideStep Title="Включите сервисы" Number="2">
+                    <TextBlock TextWrapping="Wrap">Нажмите Enable на каждой странице. Для писем: <Hyperlink NavigateUri="https://console.cloud.google.com/apis/library/gmail.googleapis.com">Gmail API</Hyperlink>. Для Диска: <Hyperlink NavigateUri="https://console.cloud.google.com/apis/library/drive.googleapis.com">Google Drive API</Hyperlink> и <Hyperlink NavigateUri="https://console.cloud.google.com/apis/library/picker.googleapis.com">Google Picker API</Hyperlink>. Для Фото: <Hyperlink NavigateUri="https://console.cloud.google.com/apis/library/photospicker.googleapis.com">Photos Picker API</Hyperlink>.</TextBlock>
+                </local:GuideStep>
+                <local:GuideStep Title="Заполните данные приложения" Number="3">
+                    <TextBlock TextWrapping="Wrap">Откройте <Hyperlink NavigateUri="https://console.cloud.google.com/auth/overview">Google Auth Platform</Hyperlink> и нажмите Get started. Укажите название и свою почту, в разделе Audience выберите External.</TextBlock>
+                </local:GuideStep>
+                <local:GuideStep Title="Добавьте аккаунты" Number="4">
+                    <TextBlock TextWrapping="Wrap">Откройте <Hyperlink NavigateUri="https://console.cloud.google.com/auth/audience">Audience</Hyperlink> и добавьте в Test users каждый адрес, с которым будете входить, свой тоже. Без этого Google покажет «Ошибка 403: access_denied».</TextBlock>
+                </local:GuideStep>
+                <local:GuideStep Title="Создайте клиент и скачайте файл" Number="5">
+                    <TextBlock TextWrapping="Wrap">Откройте <Hyperlink NavigateUri="https://console.cloud.google.com/auth/clients">Clients</Hyperlink>, нажмите Create client, выберите тип Desktop app и нажмите Create. Сразу нажмите Download JSON: когда окно закроется, скачать файл целиком уже нельзя.</TextBlock>
+                </local:GuideStep>
+                <local:GuideStep Title="Добавьте файл в программу" Number="6">
+                    <TextBlock Text="Вверху этой страницы нажмите «Выбрать файл клиента», укажите скачанный JSON и войдите в Gmail. Такой вход действует 7 дней, потом Google попросит войти снова." TextWrapping="Wrap" />
+                </local:GuideStep>
+            </StackPanel>
+        </Expander>
+
+        <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Если не получается">
+            <StackPanel Spacing="14">
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="«Ошибка 403: access_denied» в браузере" TextWrapping="Wrap" />
+                    <TextBlock TextWrapping="Wrap">Адреса, с которым вы входите, нет в Test users. Добавьте его в разделе <Hyperlink NavigateUri="https://console.cloud.google.com/auth/audience">Audience</Hyperlink> того же проекта и войдите снова. Новый файл не нужен.</TextBlock>
+                </StackPanel>
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="«client_user_mismatch» в браузере" TextWrapping="Wrap" />
+                    <TextBlock Text="Клиент создан в личном режиме, а вы входите под другим аккаунтом. Выберите тот, в котором создавали клиент." TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Вход прошёл, но письмо или файлы не работают" TextWrapping="Wrap" />
+                    <TextBlock TextWrapping="Wrap">Скорее всего, в проекте не включён нужный сервис. Проверьте его в <Hyperlink NavigateUri="https://console.cloud.google.com/apis/dashboard">списке включённых API</Hyperlink>, включите и подождите несколько минут.</TextBlock>
+                </StackPanel>
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Google пишет, что приложение не проверено" TextWrapping="Wrap" />
+                    <TextBlock Text="Это ваше собственное приложение, поэтому предупреждение ожидаемо. Продолжите вход." TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Программа не принимает файл" TextWrapping="Wrap" />
+                    <TextBlock TextWrapping="Wrap">Создан клиент другого типа. Создайте в разделе <Hyperlink NavigateUri="https://console.cloud.google.com/auth/clients">Clients</Hyperlink> новый, с типом Desktop app.</TextBlock>
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap">Справка Google: <Hyperlink NavigateUri="https://support.google.com/cloud/answer/15544987">начало работы</Hyperlink>, <Hyperlink NavigateUri="https://support.google.com/cloud/answer/15549945">кто может входить</Hyperlink>, <Hyperlink NavigateUri="https://support.google.com/cloud/answer/15549257">клиенты</Hyperlink>.</TextBlock>
+            </StackPanel>
+        </Expander>
+    </StackPanel>
+</UserControl>

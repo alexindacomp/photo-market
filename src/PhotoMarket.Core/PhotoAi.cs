@@ -134,7 +134,7 @@ public sealed class PhotoAi(Sandbox sandbox, AiModelStore models)
         }
         catch (OnnxRuntimeException ex)
         {
-            throw new MediaProcessingException("Не удалось загрузить модель. Удалите её в разделе «AI-модели» и скачайте снова.", ex);
+            throw new MediaProcessingException("Не удалось загрузить модель. Удалите её в разделе «Настройки → AI-модели» и скачайте снова.", ex);
         }
     }
 

@@ -305,7 +305,7 @@ public sealed class GoogleFiles : IDisposable
         {
             var details = ApiError.Read(await response.Content.ReadAsStringAsync(ct));
             throw new ServiceException(response.StatusCode == HttpStatusCode.Forbidden
-                ? $"Google не дал доступ. Проверьте, что в Google Cloud включены нужные API (см. README). {details}".Trim()
+                ? $"Google не дал доступ. Проверьте, что в Google Cloud включены нужные API: ссылки на них есть в разделе «Настройки → Google». {details}".Trim()
                 : $"Google вернул ошибку. {details}".Trim());
         }
     }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="PhotoMarket.App.UpdateView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource CardStyle}">
+        <StackPanel Spacing="12">
+            <TextBlock x:Name="Installed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+            <TextBlock x:Name="Notes" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
+            <ProgressBar x:Name="Progress" AutomationProperties.Name="Ход обновления" Maximum="1" Visibility="Collapsed" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="MainButton" Click="OnMain" Style="{ThemeResource AccentButtonStyle}" Visibility="Collapsed" />
+                <Button x:Name="CheckButton" Click="OnCheck" Content="Проверить обновления" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

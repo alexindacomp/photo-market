@@ -218,6 +218,23 @@ public sealed class GmailTests : TempFolderTest
     }
 
     [Fact]
+    public void Another_client_needs_a_new_sign_in()
+    {
+        var secrets = new FakeSecrets();
+        Client.Save(secrets);
+        secrets[Secret.GmailToken] = secrets[Secret.GooglePhotosToken] = "token";
+
+        Client.Save(secrets);
+        Assert.NotNull(secrets[Secret.GmailToken]); // The same file again changes nothing.
+
+        var other = new GoogleClient("other", "secret");
+        other.Save(secrets);
+        Assert.Equal(other, GoogleClient.From(secrets));
+        Assert.Null(secrets[Secret.GmailToken]);
+        Assert.Null(secrets[Secret.GooglePhotosToken]);
+    }
+
+    [Fact]
     public async Task Sign_in_returns_from_the_browser()
     {
         var idToken = $"h.{Base64Url.EncodeToString("""{"email":"me@example.com"}"""u8)}.s";

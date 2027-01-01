@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="PhotoMarket.App.ApiKeysView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="12">
+        <StackPanel x:Name="Cards" Spacing="12" />
+        <TextBlock Style="{StaticResource HintTextStyle}" Text="Запросы по ключам оплачиваются с вашего счёта у Anthropic и OpenAI, подписки на Claude и ChatGPT их не покрывают. Ключи хранятся зашифрованными в диспетчере учётных данных Windows." />
+    </StackPanel>
+</UserControl>

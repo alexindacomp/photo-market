@@ -100,15 +100,17 @@ A Windows program that collects photos, video and audio from any device in one p
    - AI: blur, remove or replace the background, remove objects, upscale, reduce noise, edit by description.
    - Undo, redo, zoom, comparison with the original.
    - Done when: the saved copy matches the preview, and AI results can be undone like any other edit.
-6. **AI models.** A window lists the downloaded models and the other versions of each one, and the user can move to a newer or an older version.
-   - Done when: the window and the MCP server use the same version, a version is checked by its hash, and the previous one stays on disk until it is deleted.
-7. **Design.** Own colors, icons and gradient in the light and dark themes.
+6. **AI models.** A page lists the downloaded models and the other versions of each one, and the user can move to a newer or an older version.
+   - Done when: the page and the MCP server use the same version, a version is checked by its hash, and the previous one stays on disk until it is deleted.
+7. **Settings.** One item in the side panel with pages: Google, API keys, Claude and ChatGPT, AI models, updates.
+   - Done when: Google can be set up by following the page alone, and a task that needs a key asks only for that key.
+8. **Design.** Own colors, icons and gradient in the light and dark themes.
 
 Relight and Restyle from Windows Photos are not included: they need models that Microsoft ships only inside Windows. Edit by description covers similar requests.
 
 ## Versions and updates
 
-1. **Version.** Set in one place, visible at the bottom left, in the file properties and in the release.
+1. **Version.** Set in one place, visible in the title bar, in the file properties and in the release.
 2. **Pipeline.** Tests and a build on every change, a release when `master` gets a new version.
    - Done when: there is no release if a test fails or the version is not described in the changelog.
 3. **Update.** A check at startup and every 6 hours, a notice, installation with one button and a restart.
@@ -129,4 +131,4 @@ Relight and Restyle from Windows Photos are not included: they need models that 
 - Claude does not generate images: it analyzes photos and calls the program's tools.
 - "Ask Claude" and "Edit by description" need a paid API key. Without a key, Claude and ChatGPT control the program from their own clients through MCP. Background removal, upscaling and noise reduction work without a key.
 - If Claude's safety filter declines a request, the API may repeat it on another Claude model by itself.
-- Gmail, Google Drive and Google Photos need your own Google OAuth client. While it is in Testing mode, a sign-in lasts 7 days.
+- Gmail, Google Drive and Google Photos need your own Google OAuth client. A client made in Personal mode works only for the account that created it. A client in Testing mode works for test users, and a sign-in lasts 7 days.

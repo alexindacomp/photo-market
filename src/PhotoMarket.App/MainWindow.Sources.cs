@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         {
             var item = new NavigationViewItem { Content = device.Source.Title, Icon = Icons.Create(device.MenuIcon) };
             _deviceItems.Add((item, device));
-            Nav.MenuItems.Add(item);
+            Nav.MenuItems.Insert(Nav.MenuItems.IndexOf(DevicesEnd), item);
         }
         NoDevicesItem.Visibility = _deviceItems.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         Sources.ShowDevices([.. _deviceItems.Select(i => i.Device)]);
@@ -87,26 +87,12 @@ public sealed partial class MainWindow
             await RefreshFoldersAsync();
     }
 
-    private object? _page; // The menu item of the page that is open.
-
     private async void OnSourceSelected(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         var selected = args.SelectedItem;
-        if (Nav.FooterMenuItems.Contains(selected))
-        {
-            // These items open a window over the current page, so the selection goes back. It cannot be changed inside this event.
-            DispatcherQueue.TryEnqueue(async () =>
-            {
-                _followingSandbox = true;
-                Nav.SelectedItem = _page;
-                _followingSandbox = false;
-                await OpenMenuWindowAsync(selected);
-            });
-            return;
-        }
-        _page = selected;
+        ViewModel.IsInSettings = OpenSettings(selected);
         ViewModel.IsAdding = ReferenceEquals(selected, AddItem);
-        if (_followingSandbox || ViewModel.IsAdding)
+        if (_followingSandbox || ViewModel.IsAdding || ViewModel.IsInSettings)
             return;
         if (ReferenceEquals(selected, SandboxItem))
             await ViewModel.OpenSandboxAsync();
@@ -120,6 +106,8 @@ public sealed partial class MainWindow
     private async void FollowSandbox(MediaSource source)
     {
         await RefreshFoldersAsync();
+        if (ViewModel.IsInSettings)
+            return; // Work that has finished in the background does not take the user away from the settings.
         _followingSandbox = true;
         Nav.SelectedItem = _folderItems.FirstOrDefault(f => f.Name == source.Title && source.Root != _sandbox.Root).Item ?? SandboxItem;
         _followingSandbox = false;
@@ -166,7 +154,7 @@ public sealed partial class MainWindow
     private async Task<GoogleClient?> GetGoogleClientAsync()
     {
         if (GoogleClient.From(_secrets) is null)
-            await ShowAccountsAsync();
+            await ShowGoogleAsync(() => GoogleClient.From(_secrets) is not null);
         return GoogleClient.From(_secrets);
     }
 

@@ -31,6 +31,18 @@ public sealed record GoogleClient(string Id, string Secret)
     public static GoogleClient? From(ISecrets secrets) =>
         secrets[Core.Secret.GoogleClientId] is { } id && secrets[Core.Secret.GoogleClientSecret] is { } secret
             ? new GoogleClient(id, secret) : null;
+
+    /// <summary>Saves the client. A sign-in made with another client is forgotten: Google would not accept it from this one.</summary>
+    public void Save(ISecrets secrets)
+    {
+        if (this == From(secrets))
+            return;
+        secrets[Core.Secret.GoogleClientId] = Id;
+        secrets[Core.Secret.GoogleClientSecret] = Secret;
+        secrets[Core.Secret.GmailToken] = null;
+        secrets[Core.Secret.GmailAddress] = null;
+        secrets[Core.Secret.GooglePhotosToken] = null;
+    }
 }
 
 /// <summary>Advice for the error that Google shows in the browser, where the program cannot see it.</summary>
