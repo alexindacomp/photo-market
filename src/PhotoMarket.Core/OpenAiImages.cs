@@ -17,18 +17,34 @@ public sealed class OpenAiImages(Sandbox sandbox, HttpMessageHandler? handler = 
     /// <returns>The path to the new file in the sandbox.</returns>
     public async Task<string> EditAsync(string apiKey, MediaItem item, string prompt, CancellationToken ct = default)
     {
-        string sent = sandbox.NewTempPath(), received = sandbox.NewTempPath(), ready = sandbox.NewTempPath();
+        var ready = sandbox.NewTempPath();
         try
         {
-            var source = await PhotoCodec.DecodeAsync(item.Path, MaxSentSide, ct);
-            var png = await PhotoCodec.EncodeAsync(source, item.Path, sent, JpegQuality, ct) == ".png";
-            await File.WriteAllBytesAsync(received, await RequestAsync(apiKey, sent, png, prompt, SizeFor(source.Width, source.Height), ct), ct);
-            var extension = await PhotoCodec.EncodeAsync(await PhotoCodec.DecodeAsync(received, null, ct), item.Path, ready, JpegQuality, ct);
+            var result = await RedrawAsync(apiKey, await PhotoCodec.DecodeAsync(item.Path, MaxSentSide, ct), item, prompt, ct);
+            var extension = await PhotoCodec.EncodeAsync(result, item.Path, ready, JpegQuality, ct);
             return sandbox.CommitResult(ready, ResultKind.Described, item.Name, extension, DateTime.UtcNow);
         }
         finally
         {
-            await Task.WhenAll(new[] { sent, received, ready }.Select(Sandbox.DeleteTempAsync));
+            await Sandbox.DeleteTempAsync(ready);
+        }
+    }
+
+    /// <summary>Changes a photo that is already in memory.</summary>
+    /// <param name="item">The file the photo came from: the date taken is read from it.</param>
+    public async Task<PixelImage> RedrawAsync(string apiKey, PixelImage source, MediaItem item, string prompt, CancellationToken ct = default)
+    {
+        string sent = sandbox.NewTempPath(), received = sandbox.NewTempPath();
+        try
+        {
+            source = source.Shrink(MaxSentSide);
+            var png = await PhotoCodec.EncodeAsync(source, item.Path, sent, JpegQuality, ct) == ".png";
+            await File.WriteAllBytesAsync(received, await RequestAsync(apiKey, sent, png, prompt, SizeFor(source.Width, source.Height), ct), ct);
+            return await PhotoCodec.DecodeAsync(received, null, ct);
+        }
+        finally
+        {
+            await Task.WhenAll(new[] { sent, received }.Select(Sandbox.DeleteTempAsync));
         }
     }
 

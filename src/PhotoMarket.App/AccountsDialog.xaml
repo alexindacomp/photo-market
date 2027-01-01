@@ -3,7 +3,7 @@
     x:Class="PhotoMarket.App.AccountsDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Ключи и почта"
+    Title="Ключи и Google"
     CloseButtonText="Закрыть"
     DefaultButton="Primary"
     PrimaryButtonClick="OnSave"
@@ -14,7 +14,7 @@
             <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{ThemeResource CaptionTextBlockStyle}"
-                Text="Ключи и вход в почту хранятся зашифрованными в диспетчере учётных данных Windows. Запросы по ключам оплачиваются с вашего счёта у Anthropic и OpenAI, подписки на Claude и ChatGPT их не покрывают."
+                Text="Ключи и вход в Google хранятся зашифрованными в диспетчере учётных данных Windows. Запросы по ключам оплачиваются с вашего счёта у Anthropic и OpenAI, подписки на Claude и ChatGPT их не покрывают."
                 TextWrapping="Wrap" />
 
             <StackPanel Spacing="8">
@@ -46,24 +46,28 @@
             </StackPanel>
 
             <StackPanel Spacing="8">
-                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Gmail" />
-                <TextBlock x:Name="MailStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
-                <StackPanel x:Name="MailSetup" Spacing="8">
-                    <TextBlock Text="1. В Google Cloud включите Gmail API и создайте OAuth-клиент типа Desktop app. Подробные шаги есть в README." TextWrapping="Wrap" />
-                    <HyperlinkButton Padding="0" Content="Открыть Google Cloud" NavigateUri="https://console.cloud.google.com/auth/clients" />
-                    <TextBlock Text="2. Скачайте файл клиента (JSON) и выберите его здесь." TextWrapping="Wrap" />
-                    <TextBlock Text="3. Войдите в Google в браузере." TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="PickClient" Click="OnPickClient" Content="Выбрать файл клиента" />
-                        <Button x:Name="SignIn" Click="OnSignIn" Content="Войти в Google" />
-                    </StackPanel>
+                <TextBlock Style="{StaticResource SectionTextStyle}" Text="Google: Gmail, Диск и Фото" />
+                <TextBlock x:Name="ClientStatus" TextWrapping="Wrap" />
+                <TextBlock Text="1. В Google Cloud включите Gmail API, Google Drive API, Google Picker API и Photos Picker API и создайте OAuth-клиент типа Desktop app. Подробные шаги есть в README." TextWrapping="Wrap" />
+                <TextBlock Text="2. Скачайте файл клиента (JSON) и выберите его здесь." TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="PickClient" Click="OnPickClient" Content="Выбрать файл клиента" />
+                    <HyperlinkButton Content="Открыть Google Cloud" NavigateUri="https://console.cloud.google.com/auth/clients" />
                 </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource SectionTextStyle}" Text="Gmail" />
+                <TextBlock x:Name="MailStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                <Button x:Name="SignIn" Click="OnSignIn" Content="Войти в Gmail" />
                 <Button x:Name="SignOut" Click="OnSignOut" Content="Отключить почту" />
-                <TextBlock
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
-                    Text="Программа просит только право отправлять письма, читать почту она не может."
-                    TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource HintTextStyle}" Text="Программа просит только право отправлять письма, читать почту она не может." />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource SectionTextStyle}" Text="Google Диск и Google Фото" />
+                <TextBlock x:Name="PhotosStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                <Button x:Name="DisconnectPhotos" Click="OnDisconnectPhotos" Content="Отключить Google Фото" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

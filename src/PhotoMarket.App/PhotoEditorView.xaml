@@ -2,27 +2,59 @@
 <UserControl
     x:Class="PhotoMarket.App.PhotoEditorView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid ColumnSpacing="16" Padding="24,8,24,16" RowSpacing="12">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:PhotoMarket.App"
+    IsTabStop="True"
+    KeyboardAcceleratorPlacementMode="Hidden">
+    <UserControl.KeyboardAccelerators>
+        <KeyboardAccelerator Key="Z" Modifiers="Control" Invoked="OnUndoKey" />
+        <KeyboardAccelerator Key="Y" Modifiers="Control" Invoked="OnRedoKey" />
+        <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="OnSaveKey" />
+    </UserControl.KeyboardAccelerators>
+    <Grid Padding="16,4,16,16" ColumnSpacing="12" RowSpacing="12">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="300" />
+            <ColumnDefinition Width="308" />
+            <ColumnDefinition Width="84" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="FileName" Grid.ColumnSpan="2" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+        <Grid x:Name="TopBar" Grid.ColumnSpan="3" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button AutomationProperties.Name="Назад" Click="OnBack" ToolTipService.ToolTip="Вернуться к файлам">
+                <FontIcon FontSize="16" Glyph="&#xE72B;" />
+            </Button>
+            <StackPanel Grid.Column="1" Margin="4,0" VerticalAlignment="Center">
+                <TextBlock x:Name="FileName" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SizeText" Style="{StaticResource HintTextStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="UndoButton" AutomationProperties.Name="Отменить действие" Click="OnUndo" ToolTipService.ToolTip="Отменить (Ctrl+Z)">
+                    <FontIcon FontSize="16" Glyph="&#xE7A7;" />
+                </Button>
+                <Button x:Name="RedoButton" AutomationProperties.Name="Повторить действие" Click="OnRedo" ToolTipService.ToolTip="Повторить (Ctrl+Y)">
+                    <FontIcon FontSize="16" Glyph="&#xE7A6;" />
+                </Button>
+                <ToggleButton x:Name="CompareButton" Click="OnCompare" Content="Было" ToolTipService.ToolTip="Показать фото без правок" />
+                <Button x:Name="ResetButton" Click="OnReset" Content="Сбросить" />
+                <Button x:Name="SaveButton" Click="OnSave" Content="Сохранить копию" Style="{ThemeResource AccentButtonStyle}" ToolTipService.ToolTip="Оригинал не изменится, копия появится в сендбоксе (Ctrl+S)" />
+            </StackPanel>
+        </Grid>
 
         <!-- Invisible text label at the size of the full photo: it is turned into an image when saving. -->
         <Canvas Grid.Row="1" IsHitTestVisible="False" Opacity="0">
             <TextBlock x:Name="CaptionSource" AutomationProperties.AccessibilityView="Raw" FontFamily="Segoe UI" FontWeight="SemiBold" TextAlignment="Center" />
         </Canvas>
 
-        <Border Grid.Row="1" Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="8">
+        <Border Grid.Row="1" Background="{ThemeResource BrandTintBrush}" CornerRadius="14">
             <Canvas
                 x:Name="Stage"
                 Background="Transparent"
@@ -31,82 +63,219 @@
                 PointerMoved="OnStageMoved"
                 PointerPressed="OnStagePressed"
                 PointerReleased="OnStageReleased"
+                PointerWheelChanged="OnStageWheel"
                 SizeChanged="OnStageSizeChanged">
-                <Image x:Name="Photo" AutomationProperties.Name="Фото с правками" Stretch="Fill" />
+                <Canvas.Clip>
+                    <RectangleGeometry x:Name="StageClip" />
+                </Canvas.Clip>
                 <Canvas>
                     <Canvas.Clip>
-                        <RectangleGeometry x:Name="CaptionClip" />
+                        <RectangleGeometry x:Name="PhotoClip" />
                     </Canvas.Clip>
+                    <Image x:Name="Photo" AutomationProperties.Name="Фото с правками" Stretch="Fill" />
+                    <Canvas x:Name="Strokes">
+                        <Canvas.RenderTransform>
+                            <CompositeTransform x:Name="StrokesPlace" />
+                        </Canvas.RenderTransform>
+                    </Canvas>
+                    <Canvas x:Name="Painted" Opacity="0.6">
+                        <Canvas.RenderTransform>
+                            <CompositeTransform x:Name="PaintedPlace" />
+                        </Canvas.RenderTransform>
+                    </Canvas>
                     <TextBlock x:Name="CaptionPreview" FontFamily="Segoe UI" FontWeight="SemiBold" SizeChanged="OnCaptionSizeChanged" TextAlignment="Center" />
                 </Canvas>
-                <Rectangle x:Name="ShadeTop" Fill="#99000000" />
-                <Rectangle x:Name="ShadeBottom" Fill="#99000000" />
-                <Rectangle x:Name="ShadeLeft" Fill="#99000000" />
-                <Rectangle x:Name="ShadeRight" Fill="#99000000" />
-                <Border x:Name="Frame" BorderBrush="White" BorderThickness="1.5" />
-                <Border x:Name="HandleTopLeft" Width="14" Height="14" Background="White" BorderBrush="#99000000" BorderThickness="1" CornerRadius="7" />
-                <Border x:Name="HandleTopRight" Width="14" Height="14" Background="White" BorderBrush="#99000000" BorderThickness="1" CornerRadius="7" />
-                <Border x:Name="HandleBottomLeft" Width="14" Height="14" Background="White" BorderBrush="#99000000" BorderThickness="1" CornerRadius="7" />
-                <Border x:Name="HandleBottomRight" Width="14" Height="14" Background="White" BorderBrush="#99000000" BorderThickness="1" CornerRadius="7" />
+                <Canvas x:Name="CropLayer">
+                    <Rectangle x:Name="ShadeTop" Fill="#99000000" />
+                    <Rectangle x:Name="ShadeBottom" Fill="#99000000" />
+                    <Rectangle x:Name="ShadeLeft" Fill="#99000000" />
+                    <Rectangle x:Name="ShadeRight" Fill="#99000000" />
+                    <Rectangle x:Name="ThirdLeft" Fill="#66FFFFFF" />
+                    <Rectangle x:Name="ThirdRight" Fill="#66FFFFFF" />
+                    <Rectangle x:Name="ThirdTop" Fill="#66FFFFFF" />
+                    <Rectangle x:Name="ThirdBottom" Fill="#66FFFFFF" />
+                    <Border x:Name="Frame" BorderBrush="White" BorderThickness="1.5" />
+                    <Border x:Name="HandleTopLeft" Width="16" Height="16" Background="White" BorderBrush="{ThemeResource BrandBrush}" BorderThickness="3" CornerRadius="8" />
+                    <Border x:Name="HandleTopRight" Width="16" Height="16" Background="White" BorderBrush="{ThemeResource BrandBrush}" BorderThickness="3" CornerRadius="8" />
+                    <Border x:Name="HandleBottomLeft" Width="16" Height="16" Background="White" BorderBrush="{ThemeResource BrandBrush}" BorderThickness="3" CornerRadius="8" />
+                    <Border x:Name="HandleBottomRight" Width="16" Height="16" Background="White" BorderBrush="{ThemeResource BrandBrush}" BorderThickness="3" CornerRadius="8" />
+                </Canvas>
             </Canvas>
         </Border>
 
-        <ScrollViewer x:Name="Tools" Grid.Row="1" Grid.Column="1" Padding="0,0,16,0">
-            <StackPanel Spacing="16">
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Button HorizontalAlignment="Stretch" AutomationProperties.Name="Повернуть влево" Click="OnRotateLeft" Content="Влево" ToolTipService.ToolTip="Повернуть влево" />
-                    <Button Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Повернуть вправо" Click="OnRotateRight" Content="Вправо" ToolTipService.ToolTip="Повернуть вправо" />
-                    <Button Grid.Column="2" HorizontalAlignment="Stretch" Click="OnMirror" Content="Отразить" ToolTipService.ToolTip="Отразить по горизонтали" />
+        <Border Grid.Row="1" Grid.Column="1" Padding="0" Style="{StaticResource CardStyle}">
+            <ScrollViewer x:Name="Tools" Padding="16">
+                <Grid>
+                    <StackPanel x:Name="CropPanel" Spacing="16">
+                        <TextBlock Style="{StaticResource SectionTextStyle}" Text="Кадр" />
+                        <ComboBox x:Name="Ratio" HorizontalAlignment="Stretch" Header="Пропорции" SelectedIndex="0" SelectionChanged="OnRatioChanged">
+                            <ComboBoxItem Content="Свободно" />
+                            <ComboBoxItem Content="Как у фото" />
+                            <ComboBoxItem Content="Квадрат 1:1" />
+                            <ComboBoxItem Content="Портрет 4:5" />
+                            <ComboBoxItem Content="История 9:16" />
+                            <ComboBoxItem Content="Экран 16:9" />
+                            <ComboBoxItem Content="Альбом 4:3" />
+                            <ComboBoxItem Content="Снимок 3:2" />
+                        </ComboBox>
+                        <local:EditSlider x:Name="Straighten" Title="Выпрямить, °" Maximum="45" Minimum="-45" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button HorizontalAlignment="Stretch" AutomationProperties.Name="Повернуть влево" Click="OnRotateLeft" Content="Влево" ToolTipService.ToolTip="Повернуть влево на 90°" />
+                            <Button Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Повернуть вправо" Click="OnRotateRight" Content="Вправо" ToolTipService.ToolTip="Повернуть вправо на 90°" />
+                            <Button Grid.Column="2" HorizontalAlignment="Stretch" Click="OnMirror" Content="Отразить" ToolTipService.ToolTip="Отразить по горизонтали" />
+                        </Grid>
+                        <Button HorizontalAlignment="Stretch" Click="OnFlipVertically" Content="Отразить по вертикали" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="LightPanel" Spacing="10">
+                        <ToggleButton x:Name="Auto" HorizontalAlignment="Stretch" Click="OnAuto" Content="Автоулучшение" />
+                        <local:EditSlider x:Name="AutoIntensity" Title="Сила автоулучшения" Initial="100" Minimum="0" />
+                        <TextBlock Style="{StaticResource SectionTextStyle}" Text="Свет" />
+                        <local:EditSlider x:Name="Brightness" Title="Яркость" />
+                        <local:EditSlider x:Name="Exposure" Title="Экспозиция" />
+                        <local:EditSlider x:Name="Contrast" Title="Контраст" />
+                        <local:EditSlider x:Name="Highlights" Title="Светлые участки" />
+                        <local:EditSlider x:Name="Shadows" Title="Тени" />
+                        <local:EditSlider x:Name="Vignette" Title="Виньетка" />
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource SectionTextStyle}" Text="Цвет" />
+                        <local:EditSlider x:Name="Saturation" Title="Насыщенность" />
+                        <local:EditSlider x:Name="Warmth" Title="Теплота" />
+                        <local:EditSlider x:Name="Tint" Title="Оттенок" />
+                        <local:EditSlider x:Name="Sharpness" Title="Резкость" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="FilterPanel" Spacing="12">
+                        <TextBlock Style="{StaticResource SectionTextStyle}" Text="Фильтры" />
+                        <local:EditSlider x:Name="FilterIntensity" Title="Сила фильтра" Initial="100" Minimum="0" />
+                        <GridView x:Name="Filters" Margin="-6,0,-14,0" AutomationProperties.Name="Фильтры" SelectionChanged="OnFilterChanged" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="DrawPanel" Spacing="12">
+                        <TextBlock Style="{StaticResource SectionTextStyle}" Text="Рисунок" />
+                        <Grid ColumnSpacing="8" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <ToggleButton x:Name="Pen" HorizontalAlignment="Stretch" Click="OnPen" Content="Перо" IsChecked="True" />
+                            <ToggleButton x:Name="Marker" Grid.Column="1" HorizontalAlignment="Stretch" Click="OnPen" Content="Маркер" />
+                            <ToggleButton x:Name="Line" Grid.Column="2" HorizontalAlignment="Stretch" Click="OnPen" Content="Линия" />
+                            <ToggleButton x:Name="Arrow" Grid.Row="1" HorizontalAlignment="Stretch" Click="OnPen" Content="Стрелка" />
+                            <ToggleButton x:Name="Box" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Click="OnPen" Content="Рамка" />
+                            <ToggleButton x:Name="Oval" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" Click="OnPen" Content="Овал" />
+                            <ToggleButton x:Name="Eraser" Grid.Row="2" HorizontalAlignment="Stretch" Click="OnPen" Content="Ластик" ToolTipService.ToolTip="Убирает линии целиком" />
+                        </Grid>
+                        <local:ColorRow x:Name="PenColor" AutomationProperties.Name="Цвет линии" />
+                        <local:EditSlider x:Name="PenWidth" Title="Толщина" Initial="8" Maximum="40" Minimum="1" />
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource SectionTextStyle}" Text="Надпись" />
+                        <TextBox x:Name="CaptionText" AcceptsReturn="True" AutomationProperties.Name="Надпись" PlaceholderText="Текст появится на фото" TextChanged="OnCaptionTextChanged" />
+                        <StackPanel x:Name="CaptionTools" Spacing="8" Visibility="Collapsed">
+                            <local:ColorRow x:Name="CaptionColor" AutomationProperties.Name="Цвет надписи" />
+                            <local:EditSlider x:Name="CaptionSize" Title="Размер надписи" Initial="8" Maximum="30" Minimum="2" />
+                            <TextBlock Style="{StaticResource HintTextStyle}" Text="Надпись можно перетащить мышью." />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel x:Name="AiPanel" Spacing="12">
+                        <TextBlock Style="{StaticResource SectionTextStyle}" Text="Фон" />
+                        <Grid ColumnSpacing="8" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <ToggleButton x:Name="BackgroundKeep" HorizontalAlignment="Stretch" Click="OnKeepBackground" Content="Как есть" />
+                            <ToggleButton x:Name="BackgroundBlur" Grid.Column="1" HorizontalAlignment="Stretch" Click="OnBlurBackground" Content="Размыть" />
+                            <ToggleButton x:Name="BackgroundRemove" Grid.Row="1" HorizontalAlignment="Stretch" Click="OnRemoveBackground" Content="Удалить" />
+                            <ToggleButton x:Name="BackgroundReplace" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Click="OnReplaceBackground" Content="Залить цветом" />
+                        </Grid>
+                        <local:EditSlider x:Name="BlurStrength" Title="Сила размытия" Initial="50" Minimum="1" Visibility="Collapsed" />
+                        <local:ColorRow x:Name="BackgroundColor" AutomationProperties.Name="Цвет фона" Visibility="Collapsed" />
+
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource SectionTextStyle}" Text="Убрать объект" />
+                        <ToggleButton x:Name="ObjectBrush" HorizontalAlignment="Stretch" Click="OnObjectBrush" Content="Кисть" />
+                        <StackPanel x:Name="ObjectTools" Spacing="8" Visibility="Collapsed">
+                            <local:EditSlider x:Name="ObjectBrushWidth" Title="Размер кисти" Initial="8" Maximum="30" Minimum="1" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="RemoveObjectButton" HorizontalAlignment="Stretch" Click="OnRemoveObject" Content="Убрать" IsEnabled="False" />
+                                <Button x:Name="ClearObjectButton" Grid.Column="1" HorizontalAlignment="Stretch" Click="OnClearObject" Content="Очистить" IsEnabled="False" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource HintTextStyle}" Text="Закрасьте лишнее с небольшим запасом. Первый раз займёт около 10 секунд." />
+                        </StackPanel>
+
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource SectionTextStyle}" Text="Качество" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button HorizontalAlignment="Stretch" Click="OnUpscaleTwice" Content="Увеличить ×2" />
+                            <Button Grid.Column="1" HorizontalAlignment="Stretch" Click="OnUpscaleFourTimes" Content="Увеличить ×4" />
+                        </Grid>
+                        <local:EditSlider x:Name="NoiseStrength" Title="Сила шумоподавления" Initial="60" Minimum="10" />
+                        <Button HorizontalAlignment="Stretch" Click="OnDenoise" Content="Убрать шум" />
+                        <TextBlock Style="{StaticResource HintTextStyle}" Text="Фон, объекты и качество обрабатываются на этом компьютере." />
+
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource SectionTextStyle}" Text="Изменить по описанию" />
+                        <TextBox
+                            x:Name="Prompt"
+                            Height="92"
+                            AcceptsReturn="True"
+                            AutomationProperties.Name="Что изменить"
+                            MaxLength="4000"
+                            PlaceholderText="Например: убери людей на заднем плане"
+                            TextChanged="OnPromptChanged"
+                            TextWrapping="Wrap" />
+                        <Button x:Name="RedrawButton" HorizontalAlignment="Stretch" Click="OnRedraw" Content="Изменить через OpenAI" IsEnabled="False" />
+                        <TextBlock Style="{StaticResource HintTextStyle}" Text="Фото до 2048 пикселей уйдёт в OpenAI, запрос платный. Модель рисует снимок заново, поэтому лица и мелкие детали могут измениться. До двух минут." />
+                    </StackPanel>
                 </Grid>
-                <ComboBox x:Name="Ratio" HorizontalAlignment="Stretch" Header="Кадр" SelectedIndex="0" SelectionChanged="OnRatioChanged">
-                    <ComboBoxItem Content="Свободно" />
-                    <ComboBoxItem Content="Как у фото" />
-                    <ComboBoxItem Content="Квадрат 1:1" />
-                    <ComboBoxItem Content="Портрет 4:5" />
-                    <ComboBoxItem Content="История 9:16" />
-                    <ComboBoxItem Content="Экран 16:9" />
-                    <ComboBoxItem Content="Альбом 4:3" />
-                </ComboBox>
-                <StackPanel>
-                    <Slider x:Name="Brightness" Header="Яркость" Maximum="100" Minimum="-100" ValueChanged="OnColorChanged" />
-                    <Slider x:Name="Contrast" Header="Контраст" Maximum="100" Minimum="-100" ValueChanged="OnColorChanged" />
-                    <Slider x:Name="Saturation" Header="Насыщенность" Maximum="100" Minimum="-100" ValueChanged="OnColorChanged" />
-                    <Slider x:Name="Warmth" Header="Теплота" Maximum="100" Minimum="-100" ValueChanged="OnColorChanged" />
-                </StackPanel>
-                <TextBox x:Name="CaptionText" AcceptsReturn="True" Header="Надпись" PlaceholderText="Текст появится на фото" TextChanged="OnCaptionTextChanged" />
-                <StackPanel x:Name="CaptionTools" Spacing="8" Visibility="Collapsed">
-                    <Slider x:Name="CaptionSize" Header="Размер надписи" Maximum="30" Minimum="2" Value="8" ValueChanged="OnCaptionSizeValueChanged" />
-                    <ComboBox x:Name="CaptionColor" HorizontalAlignment="Stretch" Header="Цвет надписи" SelectedIndex="0" SelectionChanged="OnCaptionColorChanged">
-                        <ComboBoxItem Content="Белый" />
-                        <ComboBoxItem Content="Чёрный" />
-                        <ComboBoxItem Content="Жёлтый" />
-                        <ComboBoxItem Content="Красный" />
-                    </ComboBox>
-                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Style="{ThemeResource CaptionTextBlockStyle}" Text="Надпись можно перетащить мышью." />
-                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <ListView
+            x:Name="Rail"
+            Grid.Row="1"
+            Grid.Column="2"
+            AutomationProperties.Name="Инструменты"
+            SelectionChanged="OnPanelChanged">
+            <ListView.ItemContainerStyle>
+                <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="MinHeight" Value="72" />
+                    <Setter Property="HorizontalContentAlignment" Value="Center" />
+                    <Setter Property="CornerRadius" Value="12" />
+                </Style>
+            </ListView.ItemContainerStyle>
+        </ListView>
+
+        <InfoBar x:Name="Failure" Grid.Row="2" Grid.ColumnSpan="3" Severity="Error" />
+
+        <Grid x:Name="Busy" Grid.Row="1" Background="#99101018" CornerRadius="14" Visibility="Collapsed">
+            <StackPanel Width="300" HorizontalAlignment="Center" VerticalAlignment="Center" RequestedTheme="Dark" Spacing="14">
+                <ProgressRing x:Name="BusyRing" Width="44" Height="44" AutomationProperties.Name="Обработка" IsActive="False" />
+                <TextBlock x:Name="BusyText" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" TextAlignment="Center" TextWrapping="Wrap" />
+                <ProgressBar x:Name="BusyProgress" Maximum="1" />
+                <Button x:Name="BusyCancel" HorizontalAlignment="Center" Click="OnCancelBusy" Content="Отменить" />
             </StackPanel>
-        </ScrollViewer>
-
-        <InfoBar x:Name="Failure" Grid.Row="2" Grid.ColumnSpan="2" Severity="Error" />
-
-        <Grid Grid.Row="3" Grid.ColumnSpan="2" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Оригинал не изменится. Копия появится в сендбоксе." TextTrimming="CharacterEllipsis" />
-            <Button x:Name="ResetButton" Grid.Column="1" Click="OnReset" Content="Сбросить" />
-            <Button x:Name="CancelButton" Grid.Column="2" Click="OnCancel" Content="Отмена" />
-            <Button x:Name="SaveButton" Grid.Column="3" Click="OnSave" Content="Сохранить копию" Style="{ThemeResource AccentButtonStyle}" />
         </Grid>
-
-        <ProgressRing x:Name="Saving" Grid.Row="1" Width="48" Height="48" AutomationProperties.Name="Сохранение" IsActive="False" />
     </Grid>
 </UserControl>

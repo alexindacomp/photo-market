@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="PhotoMarket.App.ModelCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Padding="14,12" Style="{StaticResource CardStyle}">
+        <Grid ColumnSpacing="12" RowSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock x:Name="TitleText" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <Border x:Name="ActiveBadge" Padding="8,1,8,2" VerticalAlignment="Center" Background="{ThemeResource BrandBrush}" CornerRadius="9">
+                    <TextBlock Foreground="White" Style="{ThemeResource CaptionTextBlockStyle}" Text="Используется" />
+                </Border>
+            </StackPanel>
+            <TextBlock x:Name="DescriptionText" Grid.Row="1" TextWrapping="Wrap" />
+            <TextBlock x:Name="DetailsText" Grid.Row="2" Style="{StaticResource HintTextStyle}" />
+            <StackPanel Grid.RowSpan="3" Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="MainButton" MinWidth="104" Click="OnMain" />
+                <Button x:Name="DeleteButton" Click="OnDelete" ToolTipService.ToolTip="Удалить файл модели с компьютера">
+                    <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                </Button>
+            </StackPanel>
+            <ProgressBar x:Name="Progress" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,6,0,0" Maximum="1" Visibility="Collapsed" />
+        </Grid>
+    </Border>
+</UserControl>

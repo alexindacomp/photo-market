@@ -3,7 +3,7 @@ using Microsoft.ML.OnnxRuntime;
 
 namespace PhotoMarket.Core;
 
-/// <summary>A loaded model with one input and one output. Runs on the graphics card, or on the processor if that fails.</summary>
+/// <summary>A loaded model with one output. Runs on the graphics card, or on the processor if that fails.</summary>
 internal sealed partial class AiSession : IDisposable
 {
     private readonly string _path;
@@ -28,11 +28,14 @@ internal sealed partial class AiSession : IDisposable
         }
     }
 
-    public float[] Run(float[] input, long[] shape, CancellationToken ct)
+    public float[] Run(float[] input, long[] shape, CancellationToken ct) => Run([(input, shape)], ct);
+
+    /// <param name="inputs">In the same order as in the model.</param>
+    public float[] Run((float[] Data, long[] Shape)[] inputs, CancellationToken ct)
     {
         try
         {
-            return RunOnce(input, shape, ct);
+            return RunOnce(inputs, ct);
         }
         catch (OnnxRuntimeException) when (_onGpu && !ct.IsCancellationRequested)
         {
@@ -41,26 +44,31 @@ internal sealed partial class AiSession : IDisposable
             _onGpu = false;
             EnsureMemory(_needs.CpuCommit, _needs.CpuPhysical);
             _session = Open(gpu: false);
-            return RunOnce(input, shape, ct);
+            return RunOnce(inputs, ct);
         }
     }
 
     public void Dispose() => _session.Dispose();
 
-    private float[] RunOnce(float[] input, long[] shape, CancellationToken ct)
+    private float[] RunOnce((float[] Data, long[] Shape)[] inputs, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var options = new RunOptions();
         using var stop = ct.Register(() => options.Terminate = true);
-        using var value = OrtValue.CreateTensorValueFromMemory(input, shape);
+        OrtValue[] values = [.. inputs.Select(i => OrtValue.CreateTensorValueFromMemory(i.Data, i.Shape))];
         try
         {
-            using var results = _session.Run(options, [_session.InputNames[0]], [value], [_session.OutputNames[0]]);
+            using var results = _session.Run(options, [.. _session.InputNames.Take(values.Length)], values, [_session.OutputNames[0]]);
             return results[0].GetTensorDataAsSpan<float>().ToArray();
         }
         catch (OnnxRuntimeException) when (ct.IsCancellationRequested)
         {
             throw new OperationCanceledException(ct);
+        }
+        finally
+        {
+            foreach (var value in values)
+                value.Dispose();
         }
     }
 
@@ -107,4 +115,8 @@ internal sealed partial class AiSession : IDisposable
 }
 
 /// <summary>How much free memory in bytes the model needs. Commit includes the page file.</summary>
-internal sealed record AiNeeds(long GpuCommit, long CpuCommit, long CpuPhysical);
+internal sealed record AiNeeds(long GpuCommit, long CpuCommit, long CpuPhysical)
+{
+    /// <summary>As much memory as no computer has: the graphics card does not support the model, so it is not even tried.</summary>
+    public const long Never = long.MaxValue;
+}

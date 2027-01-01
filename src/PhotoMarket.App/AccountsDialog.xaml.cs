@@ -9,23 +9,28 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>API keys and the Gmail sign-in.</summary>
+/// <summary>API keys and access to Google.</summary>
 public sealed partial class AccountsDialog : ContentDialog
 {
+    private const string NotRevoked =
+        "Здесь доступ удалён, но Google не подтвердил его отзыв. Отзовите его на странице myaccount.google.com/connections.";
+
     private readonly ISecrets _secrets;
     private readonly Gmail _gmail;
+    private readonly GoogleFiles _google;
     private readonly WindowId _window;
     private readonly CancellationTokenSource _closed = new();
 
-    public AccountsDialog(ISecrets secrets, Gmail gmail, WindowId window)
+    public AccountsDialog(ISecrets secrets, Gmail gmail, GoogleFiles google, WindowId window)
     {
         _secrets = secrets;
         _gmail = gmail;
+        _google = google;
         _window = window;
         InitializeComponent();
         Closed += (_, _) => _closed.Cancel(); // There is no one left to show the Google sign-in to.
         ShowKeys();
-        ShowMail();
+        ShowGoogle();
     }
 
     private void ShowKeys()
@@ -41,15 +46,18 @@ public sealed partial class AccountsDialog : ContentDialog
         }
     }
 
-    private void ShowMail(string? text = null)
+    private void ShowGoogle()
     {
         var address = _gmail.Address;
-        var hasClient = _secrets[Secret.GoogleClientId] is not null;
-        MailStatus.Text = text ?? (address is not null ? $"Подключена почта: {address}"
-            : hasClient ? "Файл клиента сохранён. Войдите в Google." : "Почта не подключена.");
-        MailSetup.Visibility = address is null ? Visibility.Visible : Visibility.Collapsed;
+        var hasClient = GoogleClient.From(_secrets) is not null;
+        ClientStatus.Text = hasClient ? "Файл клиента сохранён." : "Один раз настройте доступ, и заработают все три сервиса.";
+        MailStatus.Text = address is not null ? $"Подключена почта: {address}" : hasClient ? "Войдите, чтобы отправлять письма." : "Сначала выберите файл клиента.";
+        PhotosStatus.Text = _google.IsPhotosConnected ? "Google Фото подключены. Google Диск спрашивает доступ каждый раз."
+            : hasClient ? "Всё готово. Нажмите «Добавить» и выберите Google Диск или Google Фото." : "Сначала выберите файл клиента.";
+        SignIn.Visibility = address is null ? Visibility.Visible : Visibility.Collapsed;
         SignOut.Visibility = address is null ? Visibility.Collapsed : Visibility.Visible;
-        PickClient.IsEnabled = SignOut.IsEnabled = true;
+        DisconnectPhotos.Visibility = _google.IsPhotosConnected ? Visibility.Visible : Visibility.Collapsed;
+        PickClient.IsEnabled = SignOut.IsEnabled = DisconnectPhotos.IsEnabled = true;
         SignIn.IsEnabled = hasClient;
     }
 
@@ -75,7 +83,7 @@ public sealed partial class AccountsDialog : ContentDialog
         ShowKeys();
     }
 
-    private async void OnPickClient(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+    private async void OnPickClient(object sender, RoutedEventArgs e) => await RunAsync(ClientStatus, async () =>
     {
         var file = await new FileOpenPicker(_window) { FileTypeFilter = { ".json" } }.PickSingleFileAsync();
         if (file is null)
@@ -86,24 +94,27 @@ public sealed partial class AccountsDialog : ContentDialog
         return null;
     });
 
-    private async void OnSignIn(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+    private async void OnSignIn(object sender, RoutedEventArgs e) => await RunAsync(MailStatus, async () =>
     {
         MailStatus.Text = "Жду вход в браузере…";
-        var client = new GoogleClient(_secrets[Secret.GoogleClientId] ?? "", _secrets[Secret.GoogleClientSecret] ?? "");
-        await _gmail.SignInAsync(client,
+        await _gmail.SignInAsync(GoogleClient.From(_secrets)!,
             url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose(), _closed.Token);
         return null;
     });
 
-    private async void OnSignOut(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+    private async void OnSignOut(object sender, RoutedEventArgs e) => await RunAsync(MailStatus, async () =>
         await _gmail.SignOutAsync(_closed.Token)
             ? null
-            : "Почта отключена здесь, но Google не подтвердил отзыв доступа. Отзовите его на странице myaccount.google.com/connections.");
+            : NotRevoked);
 
+    private async void OnDisconnectPhotos(object sender, RoutedEventArgs e) => await RunAsync(PhotosStatus, async () =>
+        await _google.DisconnectPhotosAsync(_closed.Token) ? null : NotRevoked);
+
+    /// <param name="status">Where to show the text.</param>
     /// <param name="action">Returns text for the user, or null if the usual status is enough.</param>
-    private async Task RunAsync(Func<Task<string?>> action)
+    private async Task RunAsync(TextBlock status, Func<Task<string?>> action)
     {
-        PickClient.IsEnabled = SignIn.IsEnabled = SignOut.IsEnabled = false;
+        PickClient.IsEnabled = SignIn.IsEnabled = SignOut.IsEnabled = DisconnectPhotos.IsEnabled = false;
         string? text;
         try
         {
@@ -122,6 +133,8 @@ public sealed partial class AccountsDialog : ContentDialog
             ErrorLog.Write(ex);
             text = $"Непредвиденная ошибка. Подробности в {ErrorLog.FilePath}";
         }
-        ShowMail(text);
+        ShowGoogle();
+        if (text is not null)
+            status.Text = text;
     }
 }

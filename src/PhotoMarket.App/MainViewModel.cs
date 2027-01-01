@@ -6,7 +6,7 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>The sandbox, a drive or a phone. A phone has no folder path, so its <paramref name="Root"/> is empty.</summary>
+/// <summary>The sandbox or a folder in it, a drive or a phone. A phone has no folder path, so its <paramref name="Root"/> is empty.</summary>
 public sealed record MediaSource(string Title, string Root, bool IsSandbox = false, Phone? Phone = null);
 
 public sealed partial class MainViewModel : ObservableObject
@@ -36,23 +36,33 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Asks the window to select files, for example the ones just compressed.</summary>
     public event Action<IReadOnlyList<MediaItem>>? SelectRequested;
 
+    /// <summary>A sandbox source was opened by the program itself, and the menu has to follow.</summary>
+    public event Action<MediaSource>? SandboxOpened;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanImport), nameof(IsDevice), nameof(CanSend), nameof(CanCompress), nameof(CanEdit), nameof(CanUseAi))]
+    [NotifyPropertyChangedFor(nameof(CanImport), nameof(IsDevice), nameof(CanSend), nameof(CanCompress), nameof(CanEdit), nameof(CanUseAi), nameof(ShowSources), nameof(ShowGallery), nameof(ShowEmptyText), nameof(ShowCommands))]
     public partial MediaSource Source { get; private set; }
+
+    /// <summary>The page with all the ways to add files is open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSources), nameof(ShowGallery), nameof(ShowEmptyText), nameof(ShowCommands))]
+    public partial bool IsAdding { get; set; }
 
     [ObservableProperty] public partial ObservableCollection<MediaItem> Items { get; private set; } = [];
     [ObservableProperty] public partial string CountText { get; private set; } = "";
     [ObservableProperty] public partial string SelectionText { get; private set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanImport), nameof(CanSend), nameof(CanCompress), nameof(CanUseAi))]
+    [NotifyPropertyChangedFor(nameof(CanImport), nameof(CanSend), nameof(CanCompress), nameof(CanUseAi), nameof(ShowCommands))]
     public partial bool HasSelection { get; private set; }
 
     [ObservableProperty] public partial bool IsScanning { get; private set; }
-    [ObservableProperty] public partial bool IsEmpty { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSources), nameof(ShowGallery), nameof(ShowEmptyText), nameof(CanImportAll))]
+    public partial bool IsEmpty { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanImport), nameof(CanCompress), nameof(CanUseAi), nameof(IsIdle))]
+    [NotifyPropertyChangedFor(nameof(CanImport), nameof(CanCompress), nameof(CanUseAi), nameof(IsIdle), nameof(CanImportAll))]
     public partial bool IsBusy { get; private set; }
 
     [ObservableProperty] public partial string BusyText { get; private set; } = "";
@@ -65,7 +75,18 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial string NoticeText { get; private set; } = "";
     [ObservableProperty] public partial InfoBarSeverity NoticeSeverity { get; private set; }
 
+    /// <summary>Models are heavy, so the whole program works through one instance.</summary>
+    public PhotoAi Ai => _ai;
+    public OpenAiImages Images => _images;
+
     public bool IsIdle => !IsBusy;
+
+    /// <summary>An empty sandbox has nothing to show, so it offers to add files at once.</summary>
+    public bool ShowSources => IsAdding || (IsEmpty && _all.Count == 0 && Source == _sandboxSource);
+    public bool ShowGallery => !ShowSources;
+    public bool ShowEmptyText => IsEmpty && ShowGallery;
+    public bool ShowCommands => HasSelection && ShowGallery;
+    public bool CanImportAll => !IsBusy && !IsEmpty;
     public bool CanImport => HasSelection && !IsBusy && !Source.IsSandbox;
     public bool IsDevice => !Source.IsSandbox;
 
@@ -78,7 +99,7 @@ public sealed partial class MainViewModel : ObservableObject
     public string EmptyText => _all.Count > 0
         ? "Файлов этого типа здесь нет."
         : Source.IsSandbox
-            ? "Здесь пока пусто. Перетащите сюда файлы или подключите SD-карту, USB-накопитель или телефон."
+            ? "В этой папке пока нет файлов."
             : Source.Phone is not null
                 ? "Телефон не показал файлы. Разблокируйте его, разрешите доступ (на Android выберите «Передача файлов») и нажмите F5."
                 : "На этом устройстве нет фото, видео и аудио.";
@@ -108,6 +129,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     public Task OpenSandboxAsync() => OpenAsync(_sandboxSource);
 
+    /// <param name="folder">The name of a folder inside the sandbox.</param>
+    public Task OpenSandboxFolderAsync(string folder) => OpenAsync(SourceOf(folder));
+
     public Task ReloadAsync() => OpenAsync(Source);
 
     public async Task OpenAsync(MediaSource source)
@@ -121,10 +145,7 @@ public sealed partial class MainViewModel : ObservableObject
         IsScanning = true;
         try
         {
-            var batches = source.Phone is { } phone
-                ? PhoneScanner.ScanAsync(phone.Root, scan.Token)
-                : MediaScanner.ScanAsync(source.Root, scan.Token);
-            await foreach (var batch in batches)
+            await foreach (var batch in ScanAsync(source, scan.Token))
             {
                 if (scan.IsCancellationRequested)
                     return;
@@ -160,18 +181,79 @@ public sealed partial class MainViewModel : ObservableObject
         return RunAsync("Импорт", async (progress, ct) => await ShowImportedAsync(await _sandbox.ImportAsync(items, progress, ct)));
     }
 
-    /// <summary>Imports files and folders. Anything that is not media is skipped.</summary>
-    public Task ImportAsync(IReadOnlyList<string> paths) => RunAsync("Импорт", async (progress, ct) =>
+    /// <summary>Copies everything that is shown on the open device, taking the filter into account.</summary>
+    public Task ImportShownAsync()
     {
-        var files = await Task.Run(() => paths.SelectMany(ExpandMedia).ToList(), ct);
-        if (files.Count == 0)
+        IReadOnlyList<MediaItem> items = [.. Items];
+        return RunAsync("Импорт", async (progress, ct) =>
         {
-            Notify("Среди этих файлов нет фото, видео или аудио.", InfoBarSeverity.Warning);
+            CheckFreeSpace(items.Sum(i => i.Size));
+            await ShowImportedAsync(await _sandbox.ImportAsync(items, progress, ct));
+        });
+    }
+
+    /// <summary>Copies everything from a device without opening it.</summary>
+    public Task ImportDeviceAsync(MediaSource source) => RunAsync("Импорт", async (progress, ct) =>
+    {
+        var items = new List<MediaItem>();
+        await foreach (var batch in ScanAsync(source, ct))
+        {
+            items.AddRange(batch);
+            BusyText = $"Ищу файлы на «{source.Title}»: {items.Count}";
+        }
+        ct.ThrowIfCancellationRequested();
+        if (items.Count == 0)
+        {
+            Notify(source.Phone is null ? $"На «{source.Title}» нет фото, видео и аудио."
+                : "Телефон не показал файлы. Разблокируйте его и разрешите доступ к файлам.", InfoBarSeverity.Warning);
             return;
         }
+        CheckFreeSpace(items.Sum(i => i.Size));
+        await ShowImportedAsync(await _sandbox.ImportAsync(items, progress, ct));
+    });
 
+    /// <summary>Imports files and folders. A folder keeps its name and subfolders, anything that is not media is skipped.</summary>
+    public Task ImportAsync(IReadOnlyList<string> paths) => RunAsync("Импорт", async (progress, ct) =>
+    {
+        BusyText = "Ищу фото, видео и аудио…";
+        var (files, size) = await Task.Run(() =>
+        {
+            var found = new List<ImportSource>();
+            foreach (var source in paths.SelectMany(ImportSource.Expand))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!_sandbox.Contains(source.Path)) // The added folder may have the sandbox inside.
+                    found.Add(source);
+            }
+            return (found, found.Sum(f => new FileInfo(f.Path) is { Exists: true } file ? file.Length : 0));
+        }, ct);
+        if (files.Count == 0)
+        {
+            Notify("Здесь нет новых фото, видео или аудио.", InfoBarSeverity.Warning);
+            return;
+        }
+        CheckFreeSpace(size);
         await ShowImportedAsync(await _sandbox.ImportAsync(files, progress, ct));
     });
+
+    public Task AddFromDriveAsync(GoogleFiles google, GoogleClient client, Action<Uri> openBrowser) => RunAsync("Google Диск", async (progress, ct) =>
+    {
+        BusyText = "Google Диск: войдите и выберите файлы в браузере…";
+        await ShowImportedAsync(await google.AddFromDriveAsync(client, openBrowser, progress, ct));
+    });
+
+    public Task AddFromPhotosAsync(GoogleFiles google, GoogleClient client, Action<Uri> openBrowser) => RunAsync("Google Фото", async (progress, ct) =>
+    {
+        BusyText = "Google Фото: открываю браузер…";
+        await ShowImportedAsync(await google.AddFromPhotosAsync(client, openBrowser, progress,
+            () => BusyText = "Google Фото: выберите снимки в браузере и нажмите «Готово»…", ct));
+    });
+
+    private void CheckFreeSpace(long needed)
+    {
+        if (_sandbox.GetFreeSpace() is { } free && needed > free)
+            throw new IOException($"на диске с сендбоксом не хватает места: нужно {FileSize.Format(needed)}, свободно {FileSize.Format(free)}.");
+    }
 
     private async Task ShowImportedAsync(IReadOnlyList<ImportResult> results)
     {
@@ -185,8 +267,8 @@ public sealed partial class MainViewModel : ObservableObject
             text += $" Не скопировано: {failed.Count}. {Path.GetFileName(failed[0].Source)}: {failed[0].Error}";
         Notify(text, failed.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
 
-        if (Source.IsSandbox)
-            await ShowInSandboxAsync(results.Select(r => r.Path));
+        if (Source.IsSandbox || IsAdding)
+            await ShowInSandboxAsync(results.Select(r => r.Path), openFolder: true);
     }
 
     public Task CompressSelectionAsync(CompressionOptions options)
@@ -252,6 +334,7 @@ public sealed partial class MainViewModel : ObservableObject
             return false;
         if (!Source.IsSandbox)
             return true; // The list will be read again when the sandbox is opened.
+        files = [.. files.Where(f => IsInside(Source, f.Path))];
         var known = _all.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files.Where(f => known.Add(f.Path)))
         {
@@ -273,15 +356,31 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Opens the sandbox and selects these files in it.</summary>
-    public async Task ShowInSandboxAsync(IEnumerable<string?> paths)
+    /// <param name="openFolder">Shows files from one added folder in that folder and not among all the files.</param>
+    public async Task ShowInSandboxAsync(IEnumerable<string?> paths, bool openFolder = false)
     {
         var wanted = paths.OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         Selection = [];
-        await OpenSandboxAsync();
+        var source = Source.IsSandbox && wanted.Count > 0 && wanted.All(p => IsInside(Source, p)) ? Source : _sandboxSource;
+        var folders = wanted.Select(p => Path.GetRelativePath(_sandbox.Root, p).Split(Path.DirectorySeparatorChar)[0])
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToList();
+        if (openFolder && folders is [var folder] && await Task.Run(() => _sandbox.GetFolders().Contains(folder, StringComparer.OrdinalIgnoreCase)))
+            source = SourceOf(folder);
+        IsAdding = false;
+        await OpenAsync(source);
+        SandboxOpened?.Invoke(source);
         var items = Items.Where(i => wanted.Contains(i.Path)).ToList();
         if (items.Count > 0)
             SelectRequested?.Invoke(items);
     }
+
+    private MediaSource SourceOf(string folder) => new(folder, Path.Combine(_sandbox.Root, folder), IsSandbox: true);
+
+    private static bool IsInside(MediaSource source, string path) =>
+        source.Root.Length > 0 && path.StartsWith(source.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    private static IAsyncEnumerable<IReadOnlyList<MediaItem>> ScanAsync(MediaSource source, CancellationToken ct) =>
+        source.Phone is { } phone ? PhoneScanner.ScanAsync(phone.Root, ct) : MediaScanner.ScanAsync(source.Root, ct);
 
     private async Task RunAsync(string title, Func<IProgress<OperationProgress>, CancellationToken, Task> action)
     {
@@ -342,10 +441,9 @@ public sealed partial class MainViewModel : ObservableObject
         CountText = Items.Count == 0 ? "" : $"{Items.Count} · {FileSize.Format(Items.Sum(i => i.Size))}";
         IsEmpty = Items.Count == 0 && !IsScanning;
         OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(ShowSources));
+        OnPropertyChanged(nameof(ShowGallery));
+        OnPropertyChanged(nameof(ShowEmptyText));
+        OnPropertyChanged(nameof(ShowCommands));
     }
-
-    private static IEnumerable<string> ExpandMedia(string path) =>
-        Directory.Exists(path) ? MediaScanner.Enumerate(path).Select(i => i.Path)
-        : MediaTypes.KindOf(path) is not null ? [path]
-        : [];
 }

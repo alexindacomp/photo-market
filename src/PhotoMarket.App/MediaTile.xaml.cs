@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using PhotoMarket.Core;
@@ -27,6 +28,8 @@ public sealed partial class MediaTile : UserControl
         FileName.Text = item?.Name ?? "";
         SizeLabel.Text = item?.SizeText ?? "";
         ToolTipService.SetToolTip(this, item?.Name);
+        Badge.Visibility = item is null || item.Kind == MediaKind.Photo ? Visibility.Collapsed : Visibility.Visible;
+        BadgeIcon.Glyph = item?.Kind == MediaKind.Audio ? "\uE8D6" : "\uE768";
         if (item is null)
             return;
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="PhotoMarket.App.DeviceCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource CardStyle}">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Image x:Name="Picture" Width="44" Height="44" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock x:Name="TitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="HintText" Style="{StaticResource HintTextStyle}" />
+            </StackPanel>
+            <Button x:Name="OpenButton" Grid.Column="2" Click="OnOpen" Content="Выбрать файлы" />
+            <Button x:Name="AddButton" Grid.Column="3" Click="OnAddAll" Content="Добавить всё" Style="{ThemeResource AccentButtonStyle}" />
+        </Grid>
+    </Border>
+</UserControl>

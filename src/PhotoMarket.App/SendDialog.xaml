@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="PhotoMarket.App.SendDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:PhotoMarket.App"
+    Title="Поделиться"
+    CloseButtonText="Отмена"
+    Style="{ThemeResource DefaultContentDialogStyle}">
+    <StackPanel Width="456" Spacing="12">
+        <TextBlock x:Name="Summary" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+        <Grid ColumnSpacing="8" RowSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <local:SendTile x:Name="Telegram" Title="Telegram" Click="OnTelegram" Icon="telegram" />
+            <local:SendTile x:Name="WhatsApp" Title="WhatsApp" Grid.Column="1" Click="OnWhatsApp" Icon="whatsapp" />
+            <local:SendTile x:Name="Viber" Title="Viber" Grid.Column="2" Click="OnViber" Icon="viber" />
+            <local:SendTile Title="Gmail" Grid.Column="3" Click="OnGmail" Icon="gmail" />
+            <local:SendTile Title="На телефон" Grid.Row="1" Click="OnPhone" Hint="QR-код" Icon="phone" />
+            <local:SendTile Title="Копировать" Grid.Row="1" Grid.Column="1" Click="OnCopy" Hint="Ctrl+C" Icon="copy" />
+            <local:SendTile Title="Ещё" Grid.Row="1" Grid.Column="2" Click="OnOther" Hint="меню Windows" Icon="share" />
+        </Grid>
+        <TextBlock Style="{StaticResource HintTextStyle}" Text="Получателя вы выберете в самом приложении. Без вас ничего не отправится." />
+    </StackPanel>
+</ContentDialog>

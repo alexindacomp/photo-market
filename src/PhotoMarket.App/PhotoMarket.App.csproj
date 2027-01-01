@@ -23,6 +23,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Update="Assets\PhotoMarket.*" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\PhotoMarket.*" Exclude="@(Content)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\Icons\*.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\PhotoMarket.*;Assets\Icons\*.svg" Exclude="@(Content)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

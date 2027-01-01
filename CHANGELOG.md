@@ -2,6 +2,18 @@
 
 The section with the version number becomes the release description and is shown in the program's update window.
 
+## 1.1.0
+
+- Whole folders can be added to the sandbox, by choosing or dragging them. They keep their name and subfolders and are listed in the side panel.
+- A new "Add" page with every source in one place: files, folders, cards, drives, phones, Google Drive and Google Photos.
+- A new Share window: Telegram, Viber, WhatsApp, Gmail, a phone, the clipboard and the system menu.
+- A double click on a photo opens the program's own editor.
+- New editor: auto enhance, exposure, highlights, shadows, vignette, tint, sharpness, straightening, filters, pen, marker, shapes, zoom, undo and redo, comparison with the original.
+- AI tools inside the editor: blur, remove or replace the background, remove objects with a brush, upscale, reduce noise, edit by description.
+- A new "AI models" window: the list of downloaded models, updating to another version, rolling back and deleting.
+- The program no longer closes when a screen reader selects an item at the bottom of the side panel.
+- New look with the program's own colors and icons.
+
 ## 1.0.1
 
 - The program has its own icon.

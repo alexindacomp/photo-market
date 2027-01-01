@@ -42,24 +42,65 @@ public readonly record struct CropRect(double X, double Y, double Width, double 
     }
 }
 
+/// <summary>A point in fractions of the rotated photo.</summary>
+public readonly record struct PhotoPoint(double X, double Y)
+{
+    public PhotoPoint RotateRight() => new(1 - Y, X);
+
+    public PhotoPoint Mirror() => new(1 - X, Y);
+}
+
 /// <param name="X">The center of the label in fractions of the rotated photo's width.</param>
 /// <param name="Y">The center of the label in fractions of the height.</param>
 /// <param name="Size">The font height in fractions of the short side.</param>
 /// <param name="Color">ARGB color.</param>
 public sealed record PhotoCaption(string Text, double X, double Y, double Size, uint Color);
 
+/// <summary>A line drawn on the photo with round ends. Shapes are stored as lines too.</summary>
+/// <param name="Width">The thickness in fractions of the short side.</param>
+/// <param name="Color">ARGB color. The opacity applies to the whole line, so it does not darken where it crosses itself.</param>
+public sealed record PhotoStroke(IReadOnlyList<PhotoPoint> Points, double Width, uint Color);
+
+public enum BackgroundMode { Blur, Remove, Replace }
+
+/// <param name="Blur">Blur strength from 0 to 100.</param>
+/// <param name="Color">ARGB color of the new background.</param>
+public sealed record BackgroundEdit(BackgroundMode Mode, double Blur = 50, uint Color = 0xFFFFFFFF);
+
 /// <summary>A set of edits. The source photo does not change, the edits are applied when a copy is saved.</summary>
-/// <remarks>Sliders go from −100 to 100, zero changes nothing.</remarks>
+/// <remarks>Sliders go from −100 to 100, zero changes nothing. Intensities go from 0 to 100.</remarks>
 public sealed record PhotoEdit
 {
     /// <summary>Clockwise rotations by 90°. The flip is applied after them.</summary>
     public int QuarterTurns { get; init; }
     public bool Mirrored { get; init; }
+
+    /// <summary>
+    /// A small clockwise rotation in degrees, from −45 to 45. The photo is enlarged just enough to leave no empty corners,
+    /// so its size and the coordinates of the crop, the lines and the label stay the same.
+    /// </summary>
+    public double Straighten { get; init; }
     public CropRect Crop { get; init; } = CropRect.Full;
+
     public double Brightness { get; init; }
+    public double Exposure { get; init; }
     public double Contrast { get; init; }
+    public double Highlights { get; init; }
+    public double Shadows { get; init; }
+    public double Vignette { get; init; }
     public double Saturation { get; init; }
     public double Warmth { get; init; }
+    public double Tint { get; init; }
+    public double Sharpness { get; init; }
+
+    public AutoTone? Auto { get; init; }
+    public double AutoIntensity { get; init; } = 100;
+    public PhotoFilter? Filter { get; init; }
+    public double FilterIntensity { get; init; } = 100;
+
+    /// <summary>Works only together with a subject mask, see <see cref="PhotoAi.FindSubjectAsync"/>.</summary>
+    public BackgroundEdit? Background { get; init; }
+    public IReadOnlyList<PhotoStroke> Strokes { get; init; } = [];
     public PhotoCaption? Caption { get; init; }
 
     public bool SwapsSides => QuarterTurns % 2 != 0;
@@ -70,6 +111,7 @@ public sealed record PhotoEdit
         QuarterTurns = (QuarterTurns + (Mirrored ? 3 : 1)) % 4,
         Crop = new CropRect(1 - Crop.Bottom, Crop.X, Crop.Height, Crop.Width),
         Caption = Caption is { } c ? c with { X = 1 - c.Y, Y = c.X } : null,
+        Strokes = MoveStrokes(p => p.RotateRight()),
     };
 
     public PhotoEdit RotateLeft() => RotateRight().RotateRight().RotateRight();
@@ -77,7 +119,12 @@ public sealed record PhotoEdit
     public PhotoEdit Mirror() => this with
     {
         Mirrored = !Mirrored,
+        Straighten = -Straighten,
         Crop = Crop with { X = 1 - Crop.Right },
         Caption = Caption is { } c ? c with { X = 1 - c.X } : null,
+        Strokes = MoveStrokes(p => p.Mirror()),
     };
+
+    private IReadOnlyList<PhotoStroke> MoveStrokes(Func<PhotoPoint, PhotoPoint> move) =>
+        Strokes.Count == 0 ? Strokes : [.. Strokes.Select(s => s with { Points = [.. s.Points.Select(move)] })];
 }

@@ -40,30 +40,61 @@ Click «Claude и ChatGPT» (Claude and ChatGPT) at the bottom left and follow t
 - The extension file contains a copy of the server. After updating the program, create and install the extension again.
 - The server works even when the program window is closed. It can see only the sandbox and connected drives.
 
-## Keys and mail
+## Adding files
 
-Everything is set up in the «Ключи и почта» (Keys and mail) window at the bottom left. Keys and the mail sign-in are stored in Windows Credential Manager.
+The «Добавить» (Add) page has every source in one place: files, whole folders, drag and drop, connected cards, drives and phones, a phone over Wi-Fi or Bluetooth, Google Drive and Google Photos. A folder keeps its name and subfolders and appears in the side panel under «Сендбокс» (Sandbox).
+
+## Sharing
+
+Select files and click «Поделиться» (Share):
+
+- **Telegram and Viber** open with the files attached, and you choose the chat there.
+- **WhatsApp** has no way to receive files from another program. The files are copied, WhatsApp or its website opens, and you press Ctrl+V in the chat.
+- **Gmail** opens a message in the program itself.
+
+Nothing is sent until you confirm it in the messenger or in the message window.
+
+## AI models
+
+The «AI-модели» (AI models) item at the bottom left lists the models on your computer and the other versions of each one. «Обновить» (Update) switches to a newer version, «Откатить» (Roll back) to an older one, and a version that is not on the computer is downloaded first. The previous version stays on disk until you delete it, so switching back is instant.
+
+| Used for | Version | Size | Runs on |
+|---|---|---|---|
+| Background | BiRefNet lite, default | 109 MB | Graphics card |
+| Background | BiRefNet, more precise | 467 MB | Processor, about 20 seconds per photo |
+| Upscaling, noise | Real-ESRGAN general x4v3, default | 4.6 MB | Graphics card |
+| Upscaling, noise | Real-ESRGAN x4plus, more detail | 64 MB | Processor, minutes per photo |
+| Removing objects | LaMa 2025, default | 88 MB | Processor |
+| Removing objects | LaMa 2024, not compressed | 198 MB | Processor |
+
+New versions are added to the list in [AiModels.cs](src/PhotoMarket.Core/AiModels.cs) with the address of a fixed revision and a SHA-256 hash. The input and output of a new file must be the same as those of the other versions of its kind.
+
+## Keys and Google
+
+Everything is set up in the «Ключи и Google» (Keys and Google) window at the bottom left. Keys and Google sign-ins are stored in Windows Credential Manager.
 
 - **Claude API** for the «Попросить Claude» (Ask Claude) button: create a key at [platform.claude.com](https://platform.claude.com/settings/keys). This needs a build made with `publish.ps1`, because `PhotoMarket.Mcp.exe` runs the tools. The Claude Opus 5.6 model is not available to organizations with zero data retention: Anthropic keeps its requests for 30 days.
-- **OpenAI API** for «AI → Изменить по описанию» (AI → Edit by description): create a key at [platform.openai.com](https://platform.openai.com/api-keys). OpenAI may ask you to verify your organization.
+- **OpenAI API** for «Изменить по описанию» (Edit by description) in the editor and in the AI menu: create a key at [platform.openai.com](https://platform.openai.com/api-keys). OpenAI may ask you to verify your organization.
 
-Gmail is connected through your own OAuth client:
+Gmail, Google Drive and Google Photos work through your own OAuth client. It is set up once for all three:
 
-1. Create a project in [Google Cloud](https://console.cloud.google.com/) and enable the Gmail API in it.
+1. Create a project in [Google Cloud](https://console.cloud.google.com/) and enable the APIs you need in it: Gmail API for mail, Google Drive API and Google Picker API for Drive, Photos Picker API for Photos.
 2. In Google Auth Platform, fill in the app details, choose the External audience and add your address to Test users.
 3. In Clients, create a client of the Desktop app type and download its JSON.
-4. In the «Ключи и почта» window choose this file and click «Войти в Google» (Sign in to Google).
+4. In the «Ключи и Google» window choose this file. For mail, also click «Войти в Gmail» (Sign in to Gmail). Drive and Photos ask for access when you add files from them.
+
+The program sees only the files you pick in Google's own window, not your whole Drive or photo library.
 
 While the Google Cloud app is in the Testing status, a sign-in lasts 7 days, then you have to sign in again.
 
 ## Receiving over Bluetooth
 
-Pair the Android phone with the computer once in Windows settings. Then open «Принять с телефона → По Bluetooth» (Receive from phone → Over Bluetooth) and send files from the phone with Share. An iPhone cannot send files this way, use Wi-Fi for it.
+Pair the Android phone with the computer once in Windows settings. Then open «Добавить → По Bluetooth» (Add → Over Bluetooth) and send files from the phone with Share. An iPhone cannot send files this way, use Wi-Fi for it.
 
 ## Good to know
 
 - Sandbox: `PhotoMarket` in the Windows Pictures folder. The `PHOTOMARKET_SANDBOX` environment variable sets another folder.
-- AI models: `%LOCALAPPDATA%\PhotoMarket\models`, `PHOTOMARKET_MODELS` sets another folder. They are downloaded on first use: 109 MB for background removal and 4.6 MB for upscaling and noise reduction. Tests that need a real model are skipped when it is missing.
+- AI models: `%LOCALAPPDATA%\PhotoMarket\models`, `PHOTOMARKET_MODELS` sets another folder. They are downloaded on first use: 109 MB for the background, 4.6 MB for upscaling and noise reduction, 88 MB for removing objects. Tests that need a real model are skipped when it is missing.
 - To test updating without GitHub, set `PHOTOMARKET_UPDATES` to the address of a JSON file in the format of GitHub's latest release.
 - `PHOTOMARKET_FFMPEG` sets the path to FFmpeg.
 - Wi-Fi transfer: when the QR code window opens for the first time, Windows Firewall asks about network access. If you refuse, the phone cannot connect until you allow PhotoMarket in the firewall settings.

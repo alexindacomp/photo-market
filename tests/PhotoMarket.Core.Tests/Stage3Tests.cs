@@ -57,7 +57,7 @@ public sealed class AiPixelsTests
         var source = Noise(40, 20);
         var logits = Enumerable.Range(0, 64 * 64).Select(i => i % 64 < 32 ? 20f : -20f).ToArray(); // The subject is on the left.
 
-        var result = AiPixels.CutOut(source, logits, 64);
+        var result = PhotoBackground.Apply(source, AiPixels.ToMask(logits, 64), new BackgroundEdit(BackgroundMode.Remove));
 
         Assert.Equal(255, result.Pixels[(10 * 40 + 5) * 4 + 3]);
         Assert.Equal(0, result.Pixels[(10 * 40 + 35) * 4 + 3]);
@@ -66,7 +66,7 @@ public sealed class AiPixelsTests
 
     [Fact]
     public void Photo_without_an_object_is_reported() =>
-        Assert.Throws<MediaProcessingException>(() => AiPixels.CutOut(Noise(4, 4), [.. Enumerable.Repeat(-20f, 16)], 4));
+        Assert.Throws<MediaProcessingException>(() => AiPixels.ToMask([.. Enumerable.Repeat(-20f, 16)], 4));
 
     [Theory]
     [InlineData(3000, 7)]
@@ -166,7 +166,7 @@ public sealed class AiToolsTests : TempFolderTest
     [Fact]
     public async Task Upscaling_doubles_the_photo()
     {
-        Assert.SkipUnless(Models.IsInstalled(PhotoAi.ModelFor(AiTool.Upscale)), "Модель не скачана");
+        Assert.SkipUnless(Models.IsInstalled(Models.Current(AiTool.Upscale)), "Модель не скачана");
         var photo = await TestPhotos.CreateAsync(Device, "photo.jpg", 600, 300);
 
         var result = Assert.Single(await new PhotoAi(Sandbox, Models).ProcessAsync([photo], new AiRequest(AiTool.Upscale)));
@@ -179,8 +179,8 @@ public sealed class AiToolsTests : TempFolderTest
     [Fact]
     public void Processor_replaces_a_video_card_without_memory()
     {
-        Assert.SkipUnless(Models.IsInstalled(PhotoAi.ModelFor(AiTool.Upscale)), "Модель не скачана");
-        var path = Models.PathOf(PhotoAi.ModelFor(AiTool.Upscale));
+        Assert.SkipUnless(Models.IsInstalled(Models.Current(AiTool.Upscale)), "Модель не скачана");
+        var path = Models.PathOf(Models.Current(AiTool.Upscale));
         var random = new Random(1);
         var input = Enumerable.Range(0, 3 * 64 * 64).Select(_ => random.NextSingle()).ToArray();
         using var usual = new AiSession(path, new AiNeeds(0, 0, 0));
@@ -204,7 +204,7 @@ public sealed class AiToolsTests : TempFolderTest
     [Fact]
     public async Task Huge_result_is_refused()
     {
-        Assert.SkipUnless(Models.IsInstalled(PhotoAi.ModelFor(AiTool.Upscale)), "Модель не скачана");
+        Assert.SkipUnless(Models.IsInstalled(Models.Current(AiTool.Upscale)), "Модель не скачана");
         var photo = await TestPhotos.CreateAsync(Device, "photo.jpg", 3000, 2200);
 
         var result = Assert.Single(await new PhotoAi(Sandbox, Models).ProcessAsync([photo], new AiRequest(AiTool.Upscale, Scale: 4)));

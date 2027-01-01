@@ -73,21 +73,16 @@ internal static class AiPixels
         return result;
     }
 
-    /// <summary>Leaves only the subject visible.</summary>
+    /// <summary>Turns the output of the background model into a mask.</summary>
     /// <param name="logits">Model output before the sigmoid, a square with side <paramref name="side"/>.</param>
-    public static PixelImage CutOut(PixelImage source, float[] logits, int side)
+    public static SubjectMask ToMask(float[] logits, int side)
     {
         var mask = new float[side * side];
         for (var i = 0; i < mask.Length; i++)
             mask[i] = 1 / (1 + MathF.Exp(-logits[i]));
         if (mask.Average() < 0.001)
-            throw new MediaProcessingException("На фото не нашёлся главный объект, вырезать нечего.");
-
-        var alpha = Resize(mask, side, side, source.Width, source.Height);
-        var result = source.Pixels.ToArray();
-        for (var i = 0; i < alpha.Length; i++)
-            result[i * 4 + 3] = ToByte(result[i * 4 + 3] * alpha[i]);
-        return source with { Pixels = result };
+            throw new MediaProcessingException("На фото не нашёлся главный объект.");
+        return new SubjectMask(side, [.. mask.Select(v => ToByte(v * 255))]);
     }
 
     /// <summary>Resizes with a triangle filter: it averages when shrinking and smooths when enlarging.</summary>
@@ -163,7 +158,7 @@ internal static class AiPixels
             result[i * 4 + 3] = alpha is null ? (byte)255 : ToByte(alpha[i]);
     }
 
-    private static float[] Plane(PixelImage source, int channel)
+    internal static float[] Plane(PixelImage source, int channel)
     {
         var plane = new float[source.Width * source.Height];
         for (var i = 0; i < plane.Length; i++)
@@ -171,5 +166,5 @@ internal static class AiPixels
         return plane;
     }
 
-    private static byte ToByte(float value) => (byte)Math.Clamp(value + 0.5f, 0, 255);
+    internal static byte ToByte(float value) => (byte)Math.Clamp(value + 0.5f, 0, 255);
 }

@@ -10,6 +10,21 @@ public enum ResultKind { Compressed, Edited, BackgroundRemoved, Upscaled, Denois
 /// <param name="Path">A file in the sandbox: a new one or a duplicate that was already there.</param>
 public sealed record ImportResult(string Source, ImportStatus Status, string? Path = null, string? Error = null);
 
+/// <param name="Folder">Where to put the file inside the sandbox. null means the folder of its month.</param>
+public sealed record ImportSource(string Path, string? Folder = null, MediaItem? PhoneItem = null)
+{
+    /// <summary>Finds media in a folder with its subfolders and keeps their names. A file is returned as it is, other types are skipped.</summary>
+    public static IEnumerable<ImportSource> Expand(string path)
+    {
+        if (!Directory.Exists(path))
+            return MediaTypes.KindOf(path) is null ? [] : [new ImportSource(path)];
+        var root = new DirectoryInfo(path);
+        var name = root.Parent is null || root.Name.StartsWith('.') ? null : root.Name; // A whole drive has no name of its own.
+        return MediaScanner.Enumerate(root.FullName).Select(item => new ImportSource(item.Path, name is null ? null
+            : System.IO.Path.Combine(name, System.IO.Path.GetDirectoryName(System.IO.Path.GetRelativePath(root.FullName, item.Path)) ?? "")));
+    }
+}
+
 public readonly record struct OperationProgress(int Done, int Total, string CurrentName, double Fraction);
 
 /// <summary>The shared folder for files from all devices. The files themselves are the source of truth, there is no separate index.</summary>
@@ -44,11 +59,11 @@ public sealed class Sandbox
 
     public Task<IReadOnlyList<ImportResult>> ImportAsync(
         IReadOnlyList<string> paths, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
-        ImportAsync([.. paths.Select(p => (p, (MediaItem?)null))], progress, ct);
+        ImportAsync([.. paths.Select(p => new ImportSource(p))], progress, ct);
 
     public Task<IReadOnlyList<ImportResult>> ImportAsync(
         IReadOnlyList<MediaItem> items, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
-        ImportAsync([.. items.Select(i => (i.Path, i.PhoneFile is null ? null : i))], progress, ct);
+        ImportAsync([.. items.Select(i => new ImportSource(i.Path, PhoneItem: i.PhoneFile is null ? null : i))], progress, ct);
 
     /// <summary>Adds a file already received at a temporary path. The caller removes the temporary file.</summary>
     public async Task<ImportResult> AddReceivedAsync(
@@ -66,6 +81,36 @@ public sealed class Sandbox
         finally
         {
             _importLock.Release();
+        }
+    }
+
+    /// <summary>Folders the user can open separately: added ones and the results of processing. Folders of months are left out.</summary>
+    public IReadOnlyList<string> GetFolders()
+    {
+        try
+        {
+            return [.. new DirectoryInfo(Root).EnumerateDirectories()
+                .Where(d => !d.Attributes.HasFlag(FileAttributes.Hidden) && !IsMonth(d.Name) && MediaScanner.Enumerate(d.FullName).Any())
+                .Select(d => d.Name).Order(StringComparer.CurrentCultureIgnoreCase)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        static bool IsMonth(string name) => DateTime.TryParseExact(name, "yyyy-MM", null, System.Globalization.DateTimeStyles.None, out _);
+    }
+
+    /// <summary>Free space on the disk with the sandbox, or null if it is unknown, for example for a network folder.</summary>
+    public long? GetFreeSpace()
+    {
+        try
+        {
+            return new DriveInfo(Path.GetPathRoot(Root)!).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
         }
     }
 
@@ -110,8 +155,8 @@ public sealed class Sandbox
         }
     }
 
-    private async Task<IReadOnlyList<ImportResult>> ImportAsync(
-        IReadOnlyList<(string Source, MediaItem? PhoneItem)> sources, IProgress<OperationProgress>? progress, CancellationToken ct)
+    public async Task<IReadOnlyList<ImportResult>> ImportAsync(
+        IReadOnlyList<ImportSource> sources, IProgress<OperationProgress>? progress = null, CancellationToken ct = default)
     {
         await _importLock.WaitAsync(ct);
         try
@@ -125,7 +170,7 @@ public sealed class Sandbox
     }
 
     private async Task<IReadOnlyList<ImportResult>> ImportCoreAsync(
-        IReadOnlyList<(string Source, MediaItem? PhoneItem)> sources, IProgress<OperationProgress>? progress, CancellationToken ct)
+        IReadOnlyList<ImportSource> sources, IProgress<OperationProgress>? progress, CancellationToken ct)
     {
         var bySize = IndexBySize();
         var results = new List<ImportResult>(sources.Count);
@@ -133,23 +178,24 @@ public sealed class Sandbox
         for (var i = 0; i < sources.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            var (source, phoneItem) = sources[i];
-            progress?.Report(new OperationProgress(i, sources.Count, Path.GetFileName(source), (double)i / sources.Count));
+            var source = sources[i];
+            progress?.Report(new OperationProgress(i, sources.Count, Path.GetFileName(source.Path), (double)i / sources.Count));
             try
             {
-                results.Add(await ImportOneAsync(source, phoneItem, bySize, ct));
+                results.Add(await ImportOneAsync(source, bySize, ct));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
             {
-                results.Add(new ImportResult(source, ImportStatus.Failed, Error: ex.Message));
+                results.Add(new ImportResult(source.Path, ImportStatus.Failed, Error: ex.Message));
             }
         }
         return results;
     }
 
     private async Task<ImportResult> ImportOneAsync(
-        string source, MediaItem? phoneItem, Dictionary<long, List<string>> bySize, CancellationToken ct)
+        ImportSource import, Dictionary<long, List<string>> bySize, CancellationToken ct)
     {
+        var (source, folder, phoneItem) = import;
         if (phoneItem is null && Contains(source))
             return new ImportResult(source, ImportStatus.Duplicate, source);
 
@@ -168,7 +214,7 @@ public sealed class Sandbox
             if (new FileInfo(temp).Length != item.Size)
                 throw new IOException("Файл скопирован не полностью.");
 
-            var target = CommitImport(temp, item.Name, item.ModifiedUtc);
+            var target = CommitImport(temp, item.Name, item.ModifiedUtc, folder);
             if (candidates is null)
                 bySize[item.Size] = candidates = [];
             candidates.Add(target);
@@ -201,10 +247,10 @@ public sealed class Sandbox
         return null;
     }
 
-    private string CommitImport(string temp, string name, DateTime modifiedUtc)
+    private string CommitImport(string temp, string name, DateTime modifiedUtc, string? folder = null)
     {
         File.SetLastWriteTimeUtc(temp, modifiedUtc);
-        return MoveToFreeName(temp, Path.Combine(Root, modifiedUtc.ToLocalTime().ToString("yyyy-MM")), name);
+        return MoveToFreeName(temp, Path.Combine(Root, folder ?? modifiedUtc.ToLocalTime().ToString("yyyy-MM")), name);
     }
     private string MoveToFreeName(string temp, string folder, string name)
     {

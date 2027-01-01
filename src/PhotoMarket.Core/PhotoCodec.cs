@@ -17,6 +17,44 @@ public sealed record PixelImage(int Width, int Height, byte[] Pixels)
         }
         return false;
     }
+
+    /// <summary>A smaller copy with averaged pixels. Returns the same image if it already fits.</summary>
+    public PixelImage Shrink(int maxSide)
+    {
+        var scale = (double)Math.Max(Width, Height) / maxSide;
+        if (scale <= 1)
+            return this;
+        int width = Math.Max(1, (int)Math.Round(Width / scale)), height = Math.Max(1, (int)Math.Round(Height / scale));
+        var result = new byte[width * height * 4];
+        Parallel.For(0, height, y =>
+        {
+            int top = (int)((long)y * Height / height), bottom = Math.Max(top + 1, (int)((long)(y + 1) * Height / height));
+            for (var x = 0; x < width; x++)
+            {
+                int left = (int)((long)x * Width / width), right = Math.Max(left + 1, (int)((long)(x + 1) * Width / width));
+                long blue = 0, green = 0, red = 0, alpha = 0;
+                for (var row = top; row < bottom; row++)
+                {
+                    for (var i = (row * Width + left) * 4; i < (row * Width + right) * 4; i += 4)
+                    {
+                        int a = Pixels[i + 3];
+                        blue += Pixels[i] * a;
+                        green += Pixels[i + 1] * a;
+                        red += Pixels[i + 2] * a;
+                        alpha += a;
+                    }
+                }
+                if (alpha == 0)
+                    continue;
+                var to = (y * width + x) * 4;
+                result[to] = (byte)((blue + alpha / 2) / alpha);
+                result[to + 1] = (byte)((green + alpha / 2) / alpha);
+                result[to + 2] = (byte)((red + alpha / 2) / alpha);
+                result[to + 3] = (byte)(alpha / ((bottom - top) * (right - left)));
+            }
+        });
+        return new PixelImage(width, height, result);
+    }
 }
 
 /// <summary>Reads and writes photos with Windows components.</summary>

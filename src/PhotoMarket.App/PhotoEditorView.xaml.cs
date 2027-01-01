@@ -1,372 +1,406 @@
-using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
-using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using PhotoMarket.Core;
-using Windows.Foundation;
-using Windows.UI;
 
 namespace PhotoMarket.App;
 
+/// <param name="GetKey">Returns an API key and asks the user for it if there is none yet.</param>
+public sealed record EditorServices(
+    Sandbox Sandbox, AiModelStore Models, PhotoAi Ai, OpenAiImages Images, Func<Secret, Task<string?>> GetKey);
+
+/// <summary>The photo editor: panels with tools, history and saving. The picture itself is in the other part of the class.</summary>
 public sealed partial class PhotoEditorView : UserControl
 {
     private const int PreviewSide = 1600;
-    private const double StagePadding = 24;
-    private const double HandleReach = 18;
+    private const int SampleSide = 160;
 
-    private enum Drag { None, Frame, Caption, Corner }
+    private enum Panel { Crop, Light, Filters, Draw, Ai }
+
+    private static readonly (string Title, string Icon)[] PanelTitles =
+        [("Кадр", "tool-crop"), ("Свет", "tool-light"), ("Фильтры", "tool-filter"), ("Рисунок", "tool-draw"), ("AI", "tool-ai")];
 
     // In the same order as the list items in the markup. Zero means the proportions of the photo itself.
-    private static readonly double?[] Ratios = [null, 0, 1, 4.0 / 5, 9.0 / 16, 16.0 / 9, 4.0 / 3];
-    private static readonly uint[] Colors = [0xFFFFFFFF, 0xFF000000, 0xFFFFD60A, 0xFFE5322D];
+    private static readonly double?[] Ratios = [null, 0, 1, 4.0 / 5, 9.0 / 16, 16.0 / 9, 4.0 / 3, 3.0 / 2];
 
-    private readonly Sandbox _sandbox;
-    private readonly MediaItem _item;
-    private readonly PixelImage _source;
-    private readonly bool _transparent;
-    private PhotoEdit _edit = new();
-    private PixelImage _turned;
-    private (int, bool) _turnedBy = (0, false);
-    private bool _dirty;
-    private bool _rendering;
-    private bool _resetting;
+    private readonly EditorServices _services;
+    private readonly EditSession _session;
+    private readonly List<FilterTile> _filters = [];
+    private readonly ToggleButton[] _pens;
+    private PixelImage? _sampledFrom;
+    private CancellationTokenSource? _busy;
+    private PhotoEdit? _live;
+    private bool _syncing;
 
-    private Rect _photo;
-    private Drag _drag;
-    private CropCorner _corner;
-    private Point _dragStart;
-    private PhotoEdit _dragEdit = new();
-
-    private PhotoEditorView(Sandbox sandbox, MediaItem item, PixelImage preview)
+    private PhotoEditorView(EditorServices services, EditSession session)
     {
-        _sandbox = sandbox;
-        _item = item;
-        _source = _turned = preview;
-        _transparent = preview.HasTransparency();
+        _services = services;
+        _session = session;
         InitializeComponent();
-        FileName.Text = item.Name;
-        Loaded += (_, _) => CaptionSource.Text = "";
-        Render();
+        FileName.Text = session.Item.Name;
+        _pens = [Pen, Marker, Line, Arrow, Box, Oval, Eraser];
+        PenColor.Selected = 0xFFE5322D;
+
+        foreach (var (title, icon) in PanelTitles)
+        {
+            var content = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
+            content.Children.Add(new Image { Width = 26, Height = 26, Source = Icons.Load(icon) });
+            content.Children.Add(new TextBlock { Text = title, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
+            var item = new ListViewItem { Content = content };
+            AutomationProperties.SetName(item, title);
+            Rail.Items.Add(item);
+        }
+        foreach (var filter in PhotoFilter.All.Prepend(null))
+        {
+            var tile = new FilterTile(filter);
+            _filters.Add(tile);
+            Filters.Items.Add(tile);
+        }
+
+        Bind(Brightness, (e, v) => e with { Brightness = v });
+        Bind(Exposure, (e, v) => e with { Exposure = v });
+        Bind(Contrast, (e, v) => e with { Contrast = v });
+        Bind(Highlights, (e, v) => e with { Highlights = v });
+        Bind(Shadows, (e, v) => e with { Shadows = v });
+        Bind(Vignette, (e, v) => e with { Vignette = v });
+        Bind(Saturation, (e, v) => e with { Saturation = v });
+        Bind(Warmth, (e, v) => e with { Warmth = v });
+        Bind(Tint, (e, v) => e with { Tint = v });
+        Bind(Sharpness, (e, v) => e with { Sharpness = v });
+        Bind(Straighten, (e, v) => e with { Straighten = v });
+        Bind(AutoIntensity, (e, v) => e with { AutoIntensity = v });
+        Bind(FilterIntensity, (e, v) => e with { FilterIntensity = v });
+        Bind(BlurStrength, (e, v) => e.Background is { } b ? e with { Background = b with { Blur = v } } : e);
+        Bind(CaptionSize, (e, v) => e.Caption is { } c ? e with { Caption = c with { Size = v / 100 } } : e);
+        CaptionColor.Changed += color => Change(e => e.Caption is { } c ? e with { Caption = c with { Color = color } } : e);
+        BackgroundColor.Changed += color => Change(e => e.Background is { } b ? e with { Background = b with { Color = color } } : e);
+
+        Rail.SelectedIndex = (int)Panel.Crop;
+        Loaded += (_, _) => Update();
     }
 
     /// <summary>The editor has finished. The path of the saved copy, or null if the edits were cancelled.</summary>
     public event Action<string?>? Finished;
 
-    public static async Task<PhotoEditorView> OpenAsync(Sandbox sandbox, MediaItem item) =>
-        new(sandbox, item, await Task.Run(() => PhotoCodec.DecodeAsync(item.Path, PreviewSide)));
+    /// <summary>The edit that is on the screen, including the one still being dragged.</summary>
+    private PhotoEdit Edit => _live ?? _session.Edit;
 
-    private double PhotoAspect => _edit.SwapsSides ? (double)_source.Height / _source.Width : (double)_source.Width / _source.Height;
+    private Panel CurrentPanel => (Panel)Math.Max(0, Rail.SelectedIndex);
+
+    public static async Task<PhotoEditorView> OpenAsync(EditorServices services, MediaItem item) =>
+        new(services, await EditSession.OpenAsync(services.Sandbox, item, PreviewSide));
+
+    /// <summary>Stops the work and deletes temporary files.</summary>
+    public async void Abandon()
+    {
+        _busy?.Cancel();
+        await _session.DisposeAsync();
+        await _services.Ai.ReleaseAsync();
+    }
+
+    private void Bind(EditSlider slider, Func<PhotoEdit, double, PhotoEdit> change) =>
+        slider.Changed += (_, value) => Change(e => change(e, value), slider.Name);
+
+    private void Change(Func<PhotoEdit, PhotoEdit> change, string? key = null)
+    {
+        if (_syncing || _busy is not null)
+            return;
+        CompareButton.IsChecked = false;
+        _session.Commit(change(_session.Edit), key);
+        Update();
+    }
+
+    /// <summary>Shows the current state everywhere: in the panels, on the buttons and in the picture.</summary>
+    private void Update()
+    {
+        _syncing = true;
+        var edit = Edit;
+        Brightness.Value = edit.Brightness;
+        Exposure.Value = edit.Exposure;
+        Contrast.Value = edit.Contrast;
+        Highlights.Value = edit.Highlights;
+        Shadows.Value = edit.Shadows;
+        Vignette.Value = edit.Vignette;
+        Saturation.Value = edit.Saturation;
+        Warmth.Value = edit.Warmth;
+        Tint.Value = edit.Tint;
+        Sharpness.Value = edit.Sharpness;
+        Straighten.Value = edit.Straighten;
+        Auto.IsChecked = edit.Auto is not null;
+        AutoIntensity.Value = edit.AutoIntensity;
+        AutoIntensity.Visibility = Show(edit.Auto is not null);
+        Filters.SelectedIndex = _filters.FindIndex(f => f.Filter == edit.Filter);
+        FilterIntensity.Value = edit.FilterIntensity;
+        FilterIntensity.Visibility = Show(edit.Filter is not null);
+
+        BackgroundKeep.IsChecked = edit.Background is null;
+        BackgroundBlur.IsChecked = edit.Background?.Mode == BackgroundMode.Blur;
+        BackgroundRemove.IsChecked = edit.Background?.Mode == BackgroundMode.Remove;
+        BackgroundReplace.IsChecked = edit.Background?.Mode == BackgroundMode.Replace;
+        BlurStrength.Visibility = Show(edit.Background?.Mode == BackgroundMode.Blur);
+        BackgroundColor.Visibility = Show(edit.Background?.Mode == BackgroundMode.Replace);
+        if (edit.Background is { } background)
+        {
+            BlurStrength.Value = background.Blur;
+            BackgroundColor.Selected = background.Color;
+        }
+
+        CaptionTools.Visibility = Show(edit.Caption is not null);
+        if (CaptionText.Text.ReplaceLineEndings("\n") != (edit.Caption?.Text ?? "").ReplaceLineEndings("\n")
+            && !(edit.Caption is null && string.IsNullOrWhiteSpace(CaptionText.Text)))
+            CaptionText.Text = edit.Caption?.Text ?? "";
+        if (edit.Caption is { } caption)
+        {
+            CaptionSize.Value = caption.Size * 100;
+            CaptionColor.Selected = caption.Color;
+        }
+        _syncing = false;
+
+        var (width, height) = _session.ResultSize;
+        SizeText.Text = $"{width} × {height}";
+        UndoButton.IsEnabled = _session.CanUndo;
+        RedoButton.IsEnabled = _session.CanRedo;
+        ResetButton.IsEnabled = CompareButton.IsEnabled = _session.IsChanged;
+        DrawStrokes();
+        Arrange();
+        Render();
+        ShowSamples();
+    }
+
+    private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OnPanelChanged(object sender, SelectionChangedEventArgs e)
+    {
+        CropPanel.Visibility = Show(CurrentPanel == Panel.Crop);
+        LightPanel.Visibility = Show(CurrentPanel == Panel.Light);
+        FilterPanel.Visibility = Show(CurrentPanel == Panel.Filters);
+        DrawPanel.Visibility = Show(CurrentPanel == Panel.Draw);
+        AiPanel.Visibility = Show(CurrentPanel == Panel.Ai);
+        Tools.ChangeView(null, 0, null, true);
+        ResetZoom();
+        ClearPainted();
+        Arrange();
+        ShowSamples();
+    }
+
+    // Crop
 
     /// <summary>The selected aspect ratio in fractions of the photo: the crop works in fractions, not pixels.</summary>
-    private double? CropAspect => Ratios[Math.Max(0, Ratio.SelectedIndex)] is { } ratio
-        ? (ratio == 0 ? 1 : ratio / PhotoAspect)
+    private double? CropAspectFor(PhotoEdit edit) => Ratios[Math.Max(0, Ratio.SelectedIndex)] is { } ratio
+        ? (ratio == 0 ? 1 : ratio / AspectOf(edit))
         : null;
-
-    /// <summary>Recalculates the image in the background. Intermediate values are skipped while a slider is dragged.</summary>
-    private async void Render()
-    {
-        _dirty = true;
-        if (_rendering)
-            return;
-        _rendering = true;
-        try
-        {
-            var buffer = new byte[_source.Pixels.Length];
-            WriteableBitmap? bitmap = null;
-            while (_dirty)
-            {
-                _dirty = false;
-                var edit = _edit;
-                await Task.Run(() =>
-                {
-                    if (_turnedBy != (edit.QuarterTurns, edit.Mirrored))
-                    {
-                        _turned = PhotoEditor.Transform(_source, edit, CropRect.Full);
-                        _turnedBy = (edit.QuarterTurns, edit.Mirrored);
-                    }
-                    PhotoEditor.Adjust(_turned, buffer, edit);
-                    if (_transparent)
-                        Bitmaps.Premultiply(buffer);
-                });
-                if (bitmap is null || bitmap.PixelWidth != _turned.Width || bitmap.PixelHeight != _turned.Height)
-                    bitmap = new WriteableBitmap(_turned.Width, _turned.Height);
-                Bitmaps.Write(bitmap, buffer);
-                Photo.Source = bitmap;
-            }
-        }
-        catch (Exception ex)
-        {
-            ErrorLog.Write(ex);
-            ShowFailure("Не удалось показать правки. Подробности в " + ErrorLog.FilePath);
-        }
-        finally
-        {
-            _rendering = false;
-        }
-    }
-
-    private void Arrange()
-    {
-        var width = Math.Max(1, Stage.ActualWidth - 2 * StagePadding);
-        var height = Math.Max(1, Stage.ActualHeight - 2 * StagePadding);
-        var (photoWidth, photoHeight) = width / height > PhotoAspect ? (height * PhotoAspect, height) : (width, width / PhotoAspect);
-        _photo = new Rect((Stage.ActualWidth - photoWidth) / 2, (Stage.ActualHeight - photoHeight) / 2, photoWidth, photoHeight);
-        Place(Photo, _photo.X, _photo.Y, _photo.Width, _photo.Height);
-
-        var crop = _edit.Crop;
-        double left = _photo.X + crop.X * _photo.Width, top = _photo.Y + crop.Y * _photo.Height;
-        double frameWidth = crop.Width * _photo.Width, frameHeight = crop.Height * _photo.Height;
-        Place(Frame, left, top, frameWidth, frameHeight);
-        Place(ShadeTop, _photo.X, _photo.Y, _photo.Width, top - _photo.Y);
-        Place(ShadeBottom, _photo.X, top + frameHeight, _photo.Width, _photo.Bottom - top - frameHeight);
-        Place(ShadeLeft, _photo.X, top, left - _photo.X, frameHeight);
-        Place(ShadeRight, left + frameWidth, top, _photo.Right - left - frameWidth, frameHeight);
-        PlaceHandle(HandleTopLeft, left, top);
-        PlaceHandle(HandleTopRight, left + frameWidth, top);
-        PlaceHandle(HandleBottomLeft, left, top + frameHeight);
-        PlaceHandle(HandleBottomRight, left + frameWidth, top + frameHeight);
-
-        CaptionClip.Rect = _photo;
-        ArrangeCaption();
-    }
-
-    private void ArrangeCaption()
-    {
-        CaptionPreview.Visibility = _edit.Caption is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_edit.Caption is not { } caption)
-            return;
-        CaptionPreview.Text = caption.Text;
-        CaptionPreview.FontSize = Math.Max(1, caption.Size * Math.Min(_photo.Width, _photo.Height));
-        CaptionPreview.Foreground = Brush(caption.Color);
-        Canvas.SetLeft(CaptionPreview, _photo.X + caption.X * _photo.Width - CaptionPreview.ActualWidth / 2);
-        Canvas.SetTop(CaptionPreview, _photo.Y + caption.Y * _photo.Height - CaptionPreview.ActualHeight / 2);
-    }
-
-    private static void Place(FrameworkElement element, double left, double top, double width, double height)
-    {
-        Canvas.SetLeft(element, left);
-        Canvas.SetTop(element, top);
-        element.Width = Math.Max(0, width);
-        element.Height = Math.Max(0, height);
-    }
-
-    private static void PlaceHandle(FrameworkElement handle, double x, double y)
-    {
-        Canvas.SetLeft(handle, x - handle.Width / 2);
-        Canvas.SetTop(handle, y - handle.Height / 2);
-    }
-
-    private static SolidColorBrush Brush(uint argb) =>
-        new(Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
-
-    private void OnStageSizeChanged(object sender, SizeChangedEventArgs e) => Arrange();
-
-    private void OnCaptionSizeChanged(object sender, SizeChangedEventArgs e) => ArrangeCaption();
-
-    private (Drag Drag, CropCorner Corner) HitTest(Point point)
-    {
-        var crop = _edit.Crop;
-        foreach (var corner in Enum.GetValues<CropCorner>())
-        {
-            var (x, y) = CornerOf(crop, corner);
-            if (Math.Abs(point.X - _photo.X - x * _photo.Width) <= HandleReach && Math.Abs(point.Y - _photo.Y - y * _photo.Height) <= HandleReach)
-                return (Drag.Corner, corner);
-        }
-        if (_edit.Caption is { } caption
-            && Math.Abs(point.X - _photo.X - caption.X * _photo.Width) <= CaptionPreview.ActualWidth / 2
-            && Math.Abs(point.Y - _photo.Y - caption.Y * _photo.Height) <= CaptionPreview.ActualHeight / 2)
-            return (Drag.Caption, default);
-        double px = (point.X - _photo.X) / _photo.Width, py = (point.Y - _photo.Y) / _photo.Height;
-        return px >= crop.X && px <= crop.Right && py >= crop.Y && py <= crop.Bottom && crop != CropRect.Full
-            ? (Drag.Frame, default)
-            : (Drag.None, default);
-    }
-
-    private static (double X, double Y) CornerOf(CropRect crop, CropCorner corner) => (
-        corner is CropCorner.TopLeft or CropCorner.BottomLeft ? crop.X : crop.Right,
-        corner is CropCorner.TopLeft or CropCorner.TopRight ? crop.Y : crop.Bottom);
-
-    private void OnStagePressed(object sender, PointerRoutedEventArgs e)
-    {
-        if (Saving.IsActive)
-            return;
-        _dragStart = e.GetCurrentPoint(Stage).Position;
-        (_drag, _corner) = HitTest(_dragStart);
-        _dragEdit = _edit;
-        if (_drag != Drag.None)
-            Stage.CapturePointer(e.Pointer);
-    }
-
-    private void OnStageMoved(object sender, PointerRoutedEventArgs e)
-    {
-        var point = e.GetCurrentPoint(Stage).Position;
-        if (_drag == Drag.None)
-        {
-            var (drag, corner) = HitTest(point);
-            ProtectedCursor = InputSystemCursor.Create(drag switch
-            {
-                Drag.Corner when corner is CropCorner.TopLeft or CropCorner.BottomRight => InputSystemCursorShape.SizeNorthwestSoutheast,
-                Drag.Corner => InputSystemCursorShape.SizeNortheastSouthwest,
-                Drag.Frame or Drag.Caption => InputSystemCursorShape.SizeAll,
-                _ => InputSystemCursorShape.Arrow,
-            });
-            return;
-        }
-
-        double dx = (point.X - _dragStart.X) / _photo.Width, dy = (point.Y - _dragStart.Y) / _photo.Height;
-        var (x, y) = CornerOf(_dragEdit.Crop, _corner);
-        _edit = _drag switch
-        {
-            Drag.Corner => _edit with { Crop = _dragEdit.Crop.Resize(_corner, x + dx, y + dy, CropAspect) },
-            Drag.Frame => _edit with { Crop = _dragEdit.Crop.Move(dx, dy) },
-            _ => _edit with
-            {
-                Caption = _dragEdit.Caption! with
-                {
-                    X = Math.Clamp(_dragEdit.Caption.X + dx, 0, 1),
-                    Y = Math.Clamp(_dragEdit.Caption.Y + dy, 0, 1),
-                },
-            },
-        };
-        Arrange();
-    }
-
-    private void OnStageReleased(object sender, PointerRoutedEventArgs e)
-    {
-        if (_drag == Drag.None)
-            return;
-        _drag = Drag.None;
-        Stage.ReleasePointerCapture(e.Pointer);
-    }
-
-    private void OnStageExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (_drag == Drag.None)
-            ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Arrow);
-    }
-
-    private void OnRotateLeft(object sender, RoutedEventArgs e) => Turn(_edit.RotateLeft());
-
-    private void OnRotateRight(object sender, RoutedEventArgs e) => Turn(_edit.RotateRight());
-
-    private void OnMirror(object sender, RoutedEventArgs e)
-    {
-        _edit = _edit.Mirror();
-        Arrange();
-        Render();
-    }
-
-    private void Turn(PhotoEdit edit)
-    {
-        _edit = edit;
-        // The selected aspect ratio applies to the result, so the crop is rebuilt after a rotation.
-        if (CropAspect is { } aspect)
-            _edit = _edit with { Crop = CropRect.Largest(aspect) };
-        Arrange();
-        Render();
-    }
 
     private void OnRatioChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_resetting || !IsLoaded)
-            return;
-        if (CropAspect is { } aspect)
-            _edit = _edit with { Crop = CropRect.Largest(aspect) };
-        Arrange();
+        if (IsLoaded)
+            Change(FitToRatio);
     }
 
-    private void OnColorChanged(object sender, RangeBaseValueChangedEventArgs e)
+    // The selected aspect ratio applies to the result, so the crop is rebuilt after a rotation.
+    private PhotoEdit FitToRatio(PhotoEdit edit) => CropAspectFor(edit) is { } aspect ? edit with { Crop = CropRect.Largest(aspect) } : edit;
+
+    private void OnRotateLeft(object sender, RoutedEventArgs e) => Change(edit => FitToRatio(edit.RotateLeft()));
+
+    private void OnRotateRight(object sender, RoutedEventArgs e) => Change(edit => FitToRatio(edit.RotateRight()));
+
+    private void OnMirror(object sender, RoutedEventArgs e) => Change(edit => edit.Mirror());
+
+    private void OnFlipVertically(object sender, RoutedEventArgs e) => Change(edit => edit.Mirror().RotateRight().RotateRight());
+
+    // Light and filters
+
+    private void OnAuto(object sender, RoutedEventArgs e)
     {
-        if (_resetting || !IsLoaded)
+        var preview = _session.Current.Base.Preview;
+        Change(edit => edit with { Auto = edit.Auto is null ? AutoTone.Find(preview) : null, AutoIntensity = 100 });
+    }
+
+    private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncing && Filters.SelectedIndex >= 0)
+            Change(edit => edit with { Filter = _filters[Filters.SelectedIndex].Filter });
+    }
+
+    /// <summary>Shows the filters on the open photo. The samples are redrawn only when the photo itself changes.</summary>
+    private async void ShowSamples()
+    {
+        var source = _session.Current.Base.Preview;
+        if (CurrentPanel != Panel.Filters || ReferenceEquals(source, _sampledFrom))
             return;
-        _edit = _edit with
+        _sampledFrom = source;
+        var samples = await Task.Run(() =>
         {
-            Brightness = Brightness.Value,
-            Contrast = Contrast.Value,
-            Saturation = Saturation.Value,
-            Warmth = Warmth.Value,
-        };
-        Render();
+            var small = source.Shrink(SampleSide);
+            return _filters.Select(f =>
+            {
+                var image = small with { Pixels = new byte[small.Pixels.Length] };
+                PhotoEditor.Adjust(small, image.Pixels, new PhotoEdit { Filter = f.Filter });
+                Bitmaps.Premultiply(image.Pixels);
+                return image;
+            }).ToList();
+        });
+        for (var i = 0; i < samples.Count; i++)
+            _filters[i].Show(samples[i]);
+    }
+
+    // Drawing and text
+
+    private void OnPen(object sender, RoutedEventArgs e)
+    {
+        foreach (var pen in _pens)
+            pen.IsChecked = ReferenceEquals(pen, sender);
     }
 
     private void OnCaptionTextChanged(object sender, TextChangedEventArgs e)
     {
         var text = CaptionText.Text;
-        var crop = _edit.Crop;
-        _edit = _edit with
+        if (string.IsNullOrWhiteSpace(text))
         {
-            Caption = string.IsNullOrWhiteSpace(text) ? null
-                : _edit.Caption is { } caption ? caption with { Text = text }
-                : new PhotoCaption(text, crop.X + crop.Width / 2, crop.Y + crop.Height * 0.85, CaptionSize.Value / 100,
-                    Colors[Math.Max(0, CaptionColor.SelectedIndex)]),
-        };
-        CaptionTools.Visibility = _edit.Caption is null ? Visibility.Collapsed : Visibility.Visible;
-        Arrange();
+            if (_session.Edit.Caption is not null)
+                Change(edit => edit with { Caption = null }, nameof(CaptionText));
+        }
+        else if (_session.Edit.Caption?.Text != text) // The event comes later than the change, when the text may be already applied.
+        {
+            Change(edit => edit with
+            {
+                Caption = edit.Caption is { } caption ? caption with { Text = text }
+                    : new PhotoCaption(text, edit.Crop.X + edit.Crop.Width / 2, edit.Crop.Y + edit.Crop.Height * 0.85,
+                        CaptionSize.Value / 100, CaptionColor.Selected),
+            }, nameof(CaptionText));
+        }
     }
 
-    private void OnCaptionSizeValueChanged(object sender, RangeBaseValueChangedEventArgs e) =>
-        ChangeCaption(c => c with { Size = CaptionSize.Value / 100 });
+    // AI
 
-    private void OnCaptionColorChanged(object sender, SelectionChangedEventArgs e) =>
-        ChangeCaption(c => c with { Color = Colors[Math.Max(0, CaptionColor.SelectedIndex)] });
+    private void OnKeepBackground(object sender, RoutedEventArgs e) => Change(edit => edit with { Background = null });
 
-    private void ChangeCaption(Func<PhotoCaption, PhotoCaption> change)
+    private async void OnBlurBackground(object sender, RoutedEventArgs e) => await ChangeBackgroundAsync(BackgroundMode.Blur);
+
+    private async void OnRemoveBackground(object sender, RoutedEventArgs e) => await ChangeBackgroundAsync(BackgroundMode.Remove);
+
+    private async void OnReplaceBackground(object sender, RoutedEventArgs e) => await ChangeBackgroundAsync(BackgroundMode.Replace);
+
+    private async Task ChangeBackgroundAsync(BackgroundMode mode)
     {
-        if (_edit.Caption is not { } caption)
+        if (_session.Current.Base.Subject is null && await EnsureModelAsync(AiTool.RemoveBackground))
+        {
+            await RunAsync("Ищу главный объект", async (_, ct) =>
+                _session.SetSubject(await _services.Ai.FindSubjectAsync(_session.Current.Base.Preview, ct)));
+        }
+        if (_session.Current.Base.Subject is not null)
+            Change(edit => edit with { Background = new BackgroundEdit(mode, BlurStrength.Value, BackgroundColor.Selected) });
+        Update(); // The pressed button goes back if nothing has changed.
+    }
+
+    private void OnObjectBrush(object sender, RoutedEventArgs e)
+    {
+        ObjectTools.Visibility = Show(ObjectBrush.IsChecked == true);
+        ClearPainted();
+    }
+
+    private void OnClearObject(object sender, RoutedEventArgs e) => ClearPainted();
+
+    private async void OnRemoveObject(object sender, RoutedEventArgs e)
+    {
+        if (_painted.Count == 0 || !await EnsureModelAsync(AiTool.RemoveObject))
             return;
-        _edit = _edit with { Caption = change(caption) };
-        Arrange();
+        var (edit, strokes) = (_session.Edit, _painted.ToArray());
+        if (await RunAsync("Убираю объект", (_, ct) => _session.ApplyAsync((image, token) =>
+                _services.Ai.RemoveObjectAsync(image, PhotoInpainting.ToMask(edit, strokes, image.Width, image.Height), token), ct: ct)))
+            ClearPainted();
     }
 
-    private void OnReset(object sender, RoutedEventArgs e)
+    private async void OnUpscaleTwice(object sender, RoutedEventArgs e) => await EnhanceAsync("Увеличиваю фото", new AiRequest(AiTool.Upscale, Scale: 2));
+
+    private async void OnUpscaleFourTimes(object sender, RoutedEventArgs e) => await EnhanceAsync("Увеличиваю фото", new AiRequest(AiTool.Upscale, Scale: 4));
+
+    private async void OnDenoise(object sender, RoutedEventArgs e) =>
+        await EnhanceAsync("Убираю шум", new AiRequest(AiTool.Denoise, Strength: (int)NoiseStrength.Value));
+
+    private async Task EnhanceAsync(string title, AiRequest request)
     {
-        _resetting = true;
-        Ratio.SelectedIndex = 0;
-        Brightness.Value = Contrast.Value = Saturation.Value = Warmth.Value = 0;
-        CaptionText.Text = "";
-        _resetting = false;
-        _edit = new PhotoEdit();
-        CaptionTools.Visibility = Visibility.Collapsed;
-        Arrange();
-        Render();
+        if (await EnsureModelAsync(request.Tool))
+            await RunAsync(title, (progress, ct) => _session.ApplyAsync((image, token) => _services.Ai.ApplyAsync(image, request, progress, token), ct: ct));
     }
 
-    private void OnCancel(object sender, RoutedEventArgs e) => Finished?.Invoke(null);
+    private void OnPromptChanged(object sender, TextChangedEventArgs e) => RedrawButton.IsEnabled = Prompt.Text.Trim().Length > 0;
 
-    private async void OnSave(object sender, RoutedEventArgs e)
+    private async void OnRedraw(object sender, RoutedEventArgs e)
     {
+        var prompt = Prompt.Text.Trim();
+        if (prompt.Length == 0 || _busy is not null || await _services.GetKey(Secret.OpenAiKey) is not { } key)
+            return;
+        await RunAsync("OpenAI рисует фото. Это занимает до двух минут", (_, ct) =>
+            _session.ApplyAsync((image, token) => _services.Images.RedrawAsync(key, image, _session.Item, prompt, token), redrawn: true, ct));
+    }
+
+    private async Task<bool> EnsureModelAsync(AiTool tool)
+    {
+        var model = _services.Models.Current(tool);
+        if (_busy is not null)
+            return false;
+        if (!_services.Models.IsInstalled(model) && await ModelQuestion.AskAsync(XamlRoot, model))
+            await RunAsync($"Скачиваю модель, {FileSize.Format(model.Size)}", (progress, ct) => _services.Models.DownloadAsync(model, progress, ct));
+        return _services.Models.IsInstalled(model);
+    }
+
+    /// <summary>Runs a long operation. Everything except the cancel button is disabled meanwhile.</summary>
+    /// <returns>true if it was finished.</returns>
+    private async Task<bool> RunAsync(string title, Func<IProgress<double>, CancellationToken, Task> action, bool canCancel = true)
+    {
+        if (_busy is not null)
+            return false;
+        using var busy = _busy = new CancellationTokenSource();
         Failure.IsOpen = false;
-        SetSaving(true);
-        string path;
+        CompareButton.IsChecked = false;
+        BusyText.Text = title + "…";
+        BusyProgress.IsIndeterminate = true;
+        BusyCancel.Visibility = Show(canCancel);
+        SetBusy(true);
         try
         {
-            path = await PhotoEditor.SaveAsync(_sandbox, _item, _edit, RenderCaptionAsync);
+            await action(new Progress<double>(f =>
+            {
+                BusyProgress.IsIndeterminate = false;
+                BusyProgress.Value = f;
+            }), busy.Token);
+            return true;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is MediaProcessingException or ServiceException or IOException or UnauthorizedAccessException)
+        {
+            ShowFailure(ex.Message);
         }
         catch (Exception ex)
         {
-            SetSaving(false);
-            if (ex is MediaProcessingException or IOException or UnauthorizedAccessException)
-            {
-                ShowFailure($"Не удалось сохранить копию. {ex.Message}");
-                return;
-            }
             ErrorLog.Write(ex);
-            ShowFailure($"Не удалось сохранить копию. Подробности в {ErrorLog.FilePath}");
-            return;
+            ShowFailure($"Непредвиденная ошибка. Подробности в {ErrorLog.FilePath}");
         }
-        Finished?.Invoke(path);
+        finally
+        {
+            _busy = null;
+            SetBusy(false);
+            Update();
+        }
+        return false;
     }
 
-    private void SetSaving(bool saving)
+    private void SetBusy(bool busy)
     {
-        Saving.IsActive = saving;
-        Tools.IsEnabled = ResetButton.IsEnabled = CancelButton.IsEnabled = SaveButton.IsEnabled = !saving;
+        Busy.Visibility = Show(busy);
+        BusyRing.IsActive = busy;
+        TopBarIsEnabled(!busy);
+        Tools.IsEnabled = Rail.IsEnabled = !busy;
+
+        void TopBarIsEnabled(bool enabled) =>
+            UndoButton.IsEnabled = RedoButton.IsEnabled = CompareButton.IsEnabled = ResetButton.IsEnabled = SaveButton.IsEnabled = enabled;
     }
+
+    private void OnCancelBusy(object sender, RoutedEventArgs e) => _busy?.Cancel();
 
     private void ShowFailure(string text)
     {
@@ -374,15 +408,100 @@ public sealed partial class PhotoEditorView : UserControl
         Failure.IsOpen = true;
     }
 
+    // History and saving
+
+    private void OnUndo(object sender, RoutedEventArgs e) => Travel(_session.Undo);
+
+    private void OnRedo(object sender, RoutedEventArgs e) => Travel(_session.Redo);
+
+    private void OnUndoKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        Travel(_session.Undo);
+    }
+
+    private void OnRedoKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        Travel(_session.Redo);
+    }
+
+    private void OnReset(object sender, RoutedEventArgs e) => Travel(() =>
+    {
+        Ratio.SelectedIndex = 0;
+        _session.Reset();
+    });
+
+    private void Travel(Action step)
+    {
+        if (_busy is not null || _live is not null)
+            return;
+        CompareButton.IsChecked = false;
+        ClearPainted();
+        step();
+        Update();
+    }
+
+    private void OnCompare(object sender, RoutedEventArgs e)
+    {
+        Arrange();
+        Render();
+    }
+
+    private async void OnBack(object sender, RoutedEventArgs e)
+    {
+        _busy?.Cancel();
+        if (_session.IsChanged)
+        {
+            var answer = await new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = "Сохранить правки?",
+                Content = "Оригинал не изменится, в сендбоксе появится копия.",
+                PrimaryButtonText = "Сохранить копию",
+                SecondaryButtonText = "Не сохранять",
+                CloseButtonText = "Остаться",
+                DefaultButton = ContentDialogButton.Primary,
+            }.ShowAsync();
+            if (answer == ContentDialogResult.Primary)
+                await SaveAsync();
+            if (answer != ContentDialogResult.Secondary)
+                return;
+        }
+        Finish(null);
+    }
+
+    private async void OnSave(object sender, RoutedEventArgs e) => await SaveAsync();
+
+    private async void OnSaveKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        string? path = null;
+        if (await RunAsync("Сохраняю копию", async (_, _) => path = await _session.SaveAsync(RenderCaptionAsync), canCancel: false))
+            Finish(path);
+    }
+
+    private void Finish(string? path)
+    {
+        Abandon();
+        Finished?.Invoke(path);
+    }
+
     private async Task<PixelImage> RenderCaptionAsync(PhotoCaption caption, double fontPixels)
     {
         CaptionSource.Text = caption.Text;
         CaptionSource.FontSize = Math.Max(1, fontPixels / XamlRoot.RasterizationScale);
-        CaptionSource.Foreground = Brush(caption.Color);
+        CaptionSource.Foreground = ColorRow.ToBrush(caption.Color);
         CaptionSource.UpdateLayout();
         var bitmap = new RenderTargetBitmap();
         await bitmap.RenderAsync(CaptionSource);
         var pixels = await bitmap.GetPixelsAsync();
+        CaptionSource.Text = "";
         return new PixelImage(bitmap.PixelWidth, bitmap.PixelHeight, pixels.ToArray());
     }
 }

@@ -8,6 +8,69 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <LinearGradientBrush x:Key="BrandBrush" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Offset="0" Color="#2563EB" />
+                        <GradientStop Offset="1" Color="#7C3AED" />
+                    </LinearGradientBrush>
+                    <LinearGradientBrush x:Key="BrandTintBrush" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Offset="0" Color="#262F7BFF" />
+                        <GradientStop Offset="1" Color="#268B5CF6" />
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <LinearGradientBrush x:Key="BrandBrush" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Offset="0" Color="#2563EB" />
+                        <GradientStop Offset="1" Color="#7C3AED" />
+                    </LinearGradientBrush>
+                    <LinearGradientBrush x:Key="BrandTintBrush" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Offset="0" Color="#1A2F7BFF" />
+                        <GradientStop Offset="1" Color="#1A8B5CF6" />
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="BrandBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="BrandTintBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- The colors of the icon replace the accent color of Windows. -->
+            <Color x:Key="SystemAccentColor">#4F5BF0</Color>
+            <Color x:Key="SystemAccentColorLight1">#6C78F7</Color>
+            <Color x:Key="SystemAccentColorLight2">#8E9AFF</Color>
+            <Color x:Key="SystemAccentColorLight3">#B5BEFF</Color>
+            <Color x:Key="SystemAccentColorDark1">#4049DB</Color>
+            <Color x:Key="SystemAccentColorDark2">#353CB8</Color>
+            <Color x:Key="SystemAccentColorDark3">#262B85</Color>
+
+            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">14</CornerRadius>
+            <CornerRadius x:Key="GridViewItemCornerRadius">14</CornerRadius>
+            <x:Double x:Key="NavigationViewItemOnLeftIconBoxHeight">20</x:Double>
+
+            <Style x:Key="HintTextStyle" BasedOn="{StaticResource CaptionTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="SectionTextStyle" BasedOn="{StaticResource BodyStrongTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+            </Style>
+            <Style x:Key="CardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="Padding" Value="16" />
+            </Style>
+            <Style x:Key="CardButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="Padding" Value="16" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalAlignment" Value="Stretch" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -6,7 +6,7 @@ namespace PhotoMarket.Core;
 /// <summary>An error of an external service with text that can be shown to the user.</summary>
 public sealed class ServiceException(string message, Exception? inner = null) : Exception(message, inner);
 
-public enum Secret { ClaudeKey, OpenAiKey, GoogleClientId, GoogleClientSecret, GmailToken, GmailAddress }
+public enum Secret { ClaudeKey, OpenAiKey, GoogleClientId, GoogleClientSecret, GmailToken, GmailAddress, GooglePhotosToken }
 
 /// <summary>Keys and tokens. Reading a missing value returns null, writing null deletes it.</summary>
 public interface ISecrets

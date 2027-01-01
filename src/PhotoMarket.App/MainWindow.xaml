@@ -11,6 +11,47 @@
     </Window.SystemBackdrop>
 
     <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden">
+        <Grid.Resources>
+            <!-- Here and not in App.xaml: the button style looks for its colors in the window first and then in its own dictionary. -->
+            <ResourceDictionary>
+                <ResourceDictionary.ThemeDictionaries>
+                    <ResourceDictionary x:Key="Dark">
+                        <LinearGradientBrush x:Key="AccentButtonBackground" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#2563EB" />
+                            <GradientStop Offset="1" Color="#7C3AED" />
+                        </LinearGradientBrush>
+                        <LinearGradientBrush x:Key="AccentButtonBackgroundPointerOver" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#3B74EF" />
+                            <GradientStop Offset="1" Color="#8B50F0" />
+                        </LinearGradientBrush>
+                        <LinearGradientBrush x:Key="AccentButtonBackgroundPressed" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#1D4FC0" />
+                            <GradientStop Offset="1" Color="#642DC4" />
+                        </LinearGradientBrush>
+                        <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
+                        <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
+                        <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#E6FFFFFF" />
+                    </ResourceDictionary>
+                    <ResourceDictionary x:Key="Light">
+                        <LinearGradientBrush x:Key="AccentButtonBackground" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#2563EB" />
+                            <GradientStop Offset="1" Color="#7C3AED" />
+                        </LinearGradientBrush>
+                        <LinearGradientBrush x:Key="AccentButtonBackgroundPointerOver" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#3B74EF" />
+                            <GradientStop Offset="1" Color="#8B50F0" />
+                        </LinearGradientBrush>
+                        <LinearGradientBrush x:Key="AccentButtonBackgroundPressed" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#1D4FC0" />
+                            <GradientStop Offset="1" Color="#642DC4" />
+                        </LinearGradientBrush>
+                        <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
+                        <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
+                        <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#E6FFFFFF" />
+                    </ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries>
+            </ResourceDictionary>
+        </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -35,36 +76,73 @@
             Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
-            ItemInvoked="OnNavItemInvoked"
             OpenPaneLength="260"
             SelectionChanged="OnSourceSelected">
             <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="AddItem" Content="Добавить">
+                    <NavigationViewItem.Icon>
+                        <ImageIcon>
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-add.svg" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="SandboxItem" Content="Сендбокс">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8B7;" />
+                        <ImageIcon>
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-sandbox.svg" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItemHeader Content="Устройства" />
                 <NavigationViewItem x:Name="NoDevicesItem" Content="SD, USB или телефон" IsEnabled="False">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE88E;" />
+                        <ImageIcon>
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-card.svg" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem x:Name="AccountsItem" Content="Ключи и почта" SelectsOnInvoked="False">
+                <NavigationViewItem x:Name="AccountsItem" Content="Ключи и Google">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8D7;" />
+                        <ImageIcon>
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-keys.svg" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="ConnectItem" Content="Claude и ChatGPT" SelectsOnInvoked="False">
+                <NavigationViewItem x:Name="ModelsItem" Content="AI-модели">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8F2;" />
+                        <ImageIcon>
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-models.svg" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="VersionItem" SelectsOnInvoked="False">
+                <NavigationViewItem x:Name="ConnectItem" Content="Claude и ChatGPT">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE895;" />
+                        <ImageIcon>
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-connect.svg" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="VersionItem">
+                    <NavigationViewItem.Icon>
+                        <ImageIcon>
+                            <ImageIcon.Source>
+                                <SvgImageSource UriSource="ms-appx:///Assets/Icons/nav-version.svg" />
+                            </ImageIcon.Source>
+                        </ImageIcon>
                     </NavigationViewItem.Icon>
                     <NavigationViewItem.InfoBadge>
                         <InfoBadge x:Name="UpdateBadge" Visibility="Collapsed" />
@@ -72,7 +150,7 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Grid AllowDrop="True" Background="Transparent" DragOver="OnDragOver" Drop="OnDrop" Padding="24,16,24,16" RowSpacing="12">
+            <Grid AllowDrop="True" Background="Transparent" DragOver="OnDragOver" Drop="OnDrop" Padding="24,16,24,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -82,7 +160,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Grid ColumnSpacing="12">
+                <Grid Margin="0,0,0,12" ColumnSpacing="8" Visibility="{x:Bind ViewModel.ShowGallery, Mode=OneWay}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -99,18 +177,16 @@
                         <FontIcon FontSize="16" Glyph="&#xE72C;" />
                     </Button>
                     <Button Grid.Column="2" Click="OnAskClaude" Content="Попросить Claude" ToolTipService.ToolTip="Описать словами, что сделать с файлами. Нужен ключ Claude API" />
-                    <DropDownButton Grid.Column="3" Content="Принять с телефона">
-                        <DropDownButton.Flyout>
-                            <MenuFlyout Placement="Bottom">
-                                <MenuFlyoutItem Click="OnReceiveFromPhone" Text="По Wi-Fi через QR-код" />
-                                <MenuFlyoutItem Click="OnReceiveByBluetooth" Text="По Bluetooth" />
-                            </MenuFlyout>
-                        </DropDownButton.Flyout>
-                    </DropDownButton>
-                    <Button Grid.Column="4" Click="OnAddFiles" Content="Добавить файлы" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
+                    <Button Grid.Column="3" Click="OnImportShown" Content="Добавить всё" IsEnabled="{x:Bind ViewModel.CanImportAll, Mode=OneWay}" Style="{ThemeResource AccentButtonStyle}" ToolTipService.ToolTip="Скопировать в сендбокс все показанные файлы" Visibility="{x:Bind ViewModel.IsDevice, Mode=OneWay}" />
+                    <Button Grid.Column="4" Click="OnOpenSources" Style="{ThemeResource AccentButtonStyle}" ToolTipService.ToolTip="Файлы, папки, устройства, телефон, Google Диск и Google Фото" Visibility="{x:Bind ViewModel.Source.IsSandbox, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="14" Glyph="&#xE710;" />
+                            <TextBlock Text="Добавить" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
 
-                <SelectorBar Grid.Row="1" Margin="-12,0,0,0" SelectionChanged="OnFilterChanged">
+                <SelectorBar Grid.Row="1" Margin="-12,0,0,12" SelectionChanged="OnFilterChanged" Visibility="{x:Bind ViewModel.ShowGallery, Mode=OneWay}">
                     <SelectorBarItem IsSelected="True" Text="Все" />
                     <SelectorBarItem Tag="{x:Bind core:MediaKind.Photo}" Text="Фото" />
                     <SelectorBarItem Tag="{x:Bind core:MediaKind.Video}" Text="Видео" />
@@ -127,7 +203,8 @@
                     DragItemsStarting="OnDragItemsStarting"
                     ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
                     SelectionChanged="OnSelectionChanged"
-                    SelectionMode="Extended">
+                    SelectionMode="Extended"
+                    Visibility="{x:Bind ViewModel.ShowGallery, Mode=OneWay}">
                     <GridView.ItemTemplate>
                         <DataTemplate x:DataType="core:MediaItem">
                             <local:MediaTile DoubleTapped="OnTileDoubleTapped" />
@@ -144,7 +221,9 @@
                     Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"
                     TextAlignment="Center"
                     TextWrapping="Wrap"
-                    Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+                    Visibility="{x:Bind ViewModel.ShowEmptyText, Mode=OneWay}" />
+
+                <local:SourcesView x:Name="Sources" Grid.RowSpan="3" Visibility="{x:Bind ViewModel.ShowSources, Mode=OneWay}" />
 
                 <StackPanel Grid.Row="3" Spacing="8">
                     <InfoBar x:Name="UpdateBar">
@@ -158,7 +237,7 @@
                         Severity="{x:Bind ViewModel.NoticeSeverity, Mode=OneWay}" />
                 </StackPanel>
 
-                <Grid Grid.Row="4" ColumnSpacing="16" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}">
+                <Grid Grid.Row="4" Margin="0,12,0,0" ColumnSpacing="16" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -170,51 +249,43 @@
                     <Button Grid.Column="1" Click="OnCancelOperation" Content="Отменить" />
                 </Grid>
 
-                <Grid Grid.Row="5" ColumnSpacing="8" Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.SelectionText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                    <Button Grid.Column="1" AutomationProperties.Name="Показать в папке" Click="OnShowInFolder" IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}" ToolTipService.ToolTip="Показать в папке">
-                        <FontIcon FontSize="16" Glyph="&#xE838;" />
-                    </Button>
-                    <Button Grid.Column="2" AutomationProperties.Name="Передать на телефон" Click="OnSendToPhone" ToolTipService.ToolTip="Передать на телефон по Wi-Fi через QR-код">
-                        <FontIcon FontSize="16" Glyph="&#xE8EA;" />
-                    </Button>
-                    <Button Grid.Column="3" Click="OnEdit" Content="Изменить" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" ToolTipService.ToolTip="Обрезать, повернуть, поправить свет и цвет, добавить надпись" />
-                    <DropDownButton Grid.Column="4" AutomationProperties.Name="AI-инструменты" Content="AI" IsEnabled="{x:Bind ViewModel.CanUseAi, Mode=OneWay}" ToolTipService.ToolTip="Удалить фон, увеличить, убрать шум, изменить по описанию">
-                        <DropDownButton.Flyout>
-                            <MenuFlyout Placement="Top">
-                                <MenuFlyoutItem Click="OnRemoveBackground" Text="Удалить фон" />
-                                <MenuFlyoutSeparator />
-                                <MenuFlyoutItem Click="OnUpscaleTwice" Text="Увеличить в 2 раза" />
-                                <MenuFlyoutItem Click="OnUpscaleFourTimes" Text="Увеличить в 4 раза" />
-                                <MenuFlyoutSeparator />
-                                <MenuFlyoutItem Click="OnDenoiseSlightly" Text="Убрать шум: слабо" />
-                                <MenuFlyoutItem Click="OnDenoise" Text="Убрать шум: средне" />
-                                <MenuFlyoutItem Click="OnDenoiseStrongly" Text="Убрать шум: сильно" />
-                                <MenuFlyoutSeparator />
-                                <MenuFlyoutItem Click="OnDescribe" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Text="Изменить по описанию (OpenAI)…" />
-                            </MenuFlyout>
-                        </DropDownButton.Flyout>
-                    </DropDownButton>
-                    <Button Grid.Column="5" Click="OnCopy" Content="Копировать" IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}" ToolTipService.ToolTip="Скопировать файлы, чтобы вставить их в чат или письмо (Ctrl+C)" />
-                    <Button Grid.Column="6" Click="OnCompress" Content="Сжать" IsEnabled="{x:Bind ViewModel.CanCompress, Mode=OneWay}" />
-                    <Button Grid.Column="7" Click="OnImport" Content="В сендбокс" IsEnabled="{x:Bind ViewModel.CanImport, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsDevice, Mode=OneWay}" />
-                    <Button Grid.Column="8" AutomationProperties.Name="Отправить через Gmail" Click="OnMail" IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}" ToolTipService.ToolTip="Отправить через Gmail">
-                        <FontIcon FontSize="16" Glyph="&#xE715;" />
-                    </Button>
-                    <Button Grid.Column="9" Click="OnShare" Content="Поделиться" IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}" Style="{ThemeResource AccentButtonStyle}" />
-                </Grid>
+                <Border Grid.Row="5" Margin="0,12,0,0" Padding="16,10" Style="{StaticResource CardStyle}" Visibility="{x:Bind ViewModel.ShowCommands, Mode=OneWay}">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.SelectionText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button AutomationProperties.Name="Показать в папке" Click="OnShowInFolder" IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}" ToolTipService.ToolTip="Показать в папке">
+                                <FontIcon FontSize="16" Glyph="&#xE838;" />
+                            </Button>
+                            <Button AutomationProperties.Name="Копировать" Click="OnCopy" IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}" ToolTipService.ToolTip="Скопировать файлы, чтобы вставить их в чат или письмо (Ctrl+C)">
+                                <FontIcon FontSize="16" Glyph="&#xE8C8;" />
+                            </Button>
+                            <Button Click="OnEdit" Content="Изменить" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" ToolTipService.ToolTip="Открыть в редакторе. То же делает двойной клик по фото" />
+                            <DropDownButton AutomationProperties.Name="AI-инструменты" Content="AI" IsEnabled="{x:Bind ViewModel.CanUseAi, Mode=OneWay}" ToolTipService.ToolTip="Удалить фон, увеличить, убрать шум, изменить по описанию">
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout Placement="Top">
+                                        <MenuFlyoutItem Click="OnRemoveBackground" Text="Удалить фон" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Click="OnUpscaleTwice" Text="Увеличить в 2 раза" />
+                                        <MenuFlyoutItem Click="OnUpscaleFourTimes" Text="Увеличить в 4 раза" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Click="OnDenoiseSlightly" Text="Убрать шум: слабо" />
+                                        <MenuFlyoutItem Click="OnDenoise" Text="Убрать шум: средне" />
+                                        <MenuFlyoutItem Click="OnDenoiseStrongly" Text="Убрать шум: сильно" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Click="OnDescribe" IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}" Text="Изменить по описанию (OpenAI)…" />
+                                    </MenuFlyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                            <Button Click="OnCompress" Content="Сжать" IsEnabled="{x:Bind ViewModel.CanCompress, Mode=OneWay}" />
+                            <Button Click="OnImport" Content="В сендбокс" IsEnabled="{x:Bind ViewModel.CanImport, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsDevice, Mode=OneWay}" />
+                            <Button Click="OnShare" Content="Поделиться" IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}" ToolTipService.ToolTip="Telegram, WhatsApp, Viber, Gmail, телефон и другие приложения" Style="{ThemeResource AccentButtonStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
             </Grid>
         </NavigationView>
 
