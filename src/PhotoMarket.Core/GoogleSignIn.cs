@@ -33,6 +33,13 @@ public sealed record GoogleClient(string Id, string Secret)
             ? new GoogleClient(id, secret) : null;
 }
 
+/// <summary>Advice for the error that Google shows in the browser, where the program cannot see it.</summary>
+public static class GoogleHelp
+{
+    public const string TestUsers =
+        "Если в браузере «Ошибка 403: access_denied», добавьте свой адрес в Google Cloud: Audience → Test users.";
+}
+
 /// <param name="Answer">Parameters that Google added to the return address, for example the picked files.</param>
 internal sealed record GoogleGrant(JsonObject Token, IReadOnlyDictionary<string, string> Answer)
 {
@@ -77,7 +84,7 @@ internal sealed class GoogleSignIn(HttpClient http)
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new ServiceException($"Вход в Google не завершён за {patience.TotalMinutes:0} минут. Попробуйте ещё раз.", ex);
+            throw new ServiceException($"Вход в Google не завершён за {patience.TotalMinutes:0} минут. {GoogleHelp.TestUsers}", ex);
         }
     }
 
@@ -167,7 +174,7 @@ internal sealed class GoogleSignIn(HttpClient http)
             var signedIn = answer.ContainsKey("code");
             await RespondAsync(stream, "200 OK",
                 signedIn ? "Готово. Вернитесь в PhotoMarket, эту вкладку можно закрыть." : "Вход отменён. Вернитесь в PhotoMarket.", ct);
-            return signedIn ? answer : throw new ServiceException("Вход в Google отменён.");
+            return signedIn ? answer : throw new ServiceException("Вход в Google отменён. " + GoogleHelp.TestUsers);
         }
     }
 

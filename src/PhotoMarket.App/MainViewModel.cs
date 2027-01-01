@@ -238,13 +238,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     public Task AddFromDriveAsync(GoogleFiles google, GoogleClient client, Action<Uri> openBrowser) => RunAsync("Google Диск", async (progress, ct) =>
     {
-        BusyText = "Google Диск: войдите и выберите файлы в браузере…";
+        BusyText = "Google Диск: войдите и выберите файлы в браузере… " + GoogleHelp.TestUsers;
         await ShowImportedAsync(await google.AddFromDriveAsync(client, openBrowser, progress, ct));
     });
 
     public Task AddFromPhotosAsync(GoogleFiles google, GoogleClient client, Action<Uri> openBrowser) => RunAsync("Google Фото", async (progress, ct) =>
     {
-        BusyText = "Google Фото: открываю браузер…";
+        BusyText = "Google Фото: войдите в браузере… " + GoogleHelp.TestUsers;
         await ShowImportedAsync(await google.AddFromPhotosAsync(client, openBrowser, progress,
             () => BusyText = "Google Фото: выберите снимки в браузере и нажмите «Готово»…", ct));
     });

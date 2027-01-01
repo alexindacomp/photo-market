@@ -2,6 +2,10 @@
 
 The section with the version number becomes the release description and is shown in the program's update window.
 
+## 1.1.2
+
+- The Google setup steps now include adding your address to Test users, and the sign-in explains the error 403.
+
 ## 1.1.1
 
 - The program no longer closes by itself when the sandbox has many photos.

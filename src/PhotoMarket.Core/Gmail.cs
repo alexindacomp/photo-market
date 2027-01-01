@@ -85,7 +85,9 @@ public sealed class Gmail : IDisposable
             var details = ApiError.Read(await response.Content.ReadAsStringAsync(ct));
             if (response.StatusCode == HttpStatusCode.Unauthorized)
                 _access = null;
-            throw new ServiceException($"Gmail не отправил письмо. {details}".Trim());
+            throw new ServiceException(response.StatusCode == HttpStatusCode.Forbidden
+                ? $"Gmail не дал отправить письмо. Проверьте, что в Google Cloud включён Gmail API. {details}".Trim()
+                : $"Gmail не отправил письмо. {details}".Trim());
         }
         catch (HttpRequestException ex)
         {

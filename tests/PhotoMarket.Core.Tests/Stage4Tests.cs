@@ -245,7 +245,7 @@ public sealed class GmailTests : TempFolderTest
     }
 
     [Theory]
-    [InlineData("error=access_denied", "отменён")]
+    [InlineData("error=access_denied", "Test users")]
     [InlineData("code=1", "право отправлять")]
     public async Task Incomplete_sign_in_saves_nothing(string answer, string text)
     {
@@ -307,6 +307,18 @@ public sealed class GmailTests : TempFolderTest
 
         Assert.Contains("Войдите снова", error.Message);
         Assert.Null(gmail.Address);
+    }
+
+    [Fact]
+    public async Task Disabled_gmail_api_is_explained()
+    {
+        Connect();
+        using var gmail = new Gmail(_secrets, new FakeWeb((200, """{"access_token":"at","expires_in":3600}"""), (403, """{"error":{"message":"API disabled"}}""")));
+
+        var error = await Assert.ThrowsAsync<ServiceException>(() => gmail.SendAsync(new MailDraft(["a@example.com"], "", "", [])));
+
+        Assert.Contains("включён Gmail API", error.Message);
+        Assert.Contains("API disabled", error.Message);
     }
 
     [Fact]

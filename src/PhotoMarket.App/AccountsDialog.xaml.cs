@@ -96,7 +96,7 @@ public sealed partial class AccountsDialog : ContentDialog
 
     private async void OnSignIn(object sender, RoutedEventArgs e) => await RunAsync(MailStatus, async () =>
     {
-        MailStatus.Text = "Жду вход в браузере…";
+        MailStatus.Text = "Жду вход в браузере… " + GoogleHelp.TestUsers + " Затем закройте это окно, откройте снова и войдите.";
         await _gmail.SignInAsync(GoogleClient.From(_secrets)!,
             url => Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true })?.Dispose(), _closed.Token);
         return null;

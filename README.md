@@ -85,6 +85,8 @@ Gmail, Google Drive and Google Photos work through your own OAuth client. It is 
 
 The program sees only the files you pick in Google's own window, not your whole Drive or photo library.
 
+If Google shows «Error 403: access_denied» in the browser, the address you sign in with is not in Test users of the same project: add it in [Audience](https://console.cloud.google.com/auth/audience) and sign in again. The JSON file does not need to be changed.
+
 While the Google Cloud app is in the Testing status, a sign-in lasts 7 days, then you have to sign in again.
 
 ## Receiving over Bluetooth

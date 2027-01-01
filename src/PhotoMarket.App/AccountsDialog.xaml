@@ -48,11 +48,13 @@
             <StackPanel Spacing="8">
                 <TextBlock Style="{StaticResource SectionTextStyle}" Text="Google: Gmail, Диск и Фото" />
                 <TextBlock x:Name="ClientStatus" TextWrapping="Wrap" />
-                <TextBlock Text="1. В Google Cloud включите Gmail API, Google Drive API, Google Picker API и Photos Picker API и создайте OAuth-клиент типа Desktop app. Подробные шаги есть в README." TextWrapping="Wrap" />
-                <TextBlock Text="2. Скачайте файл клиента (JSON) и выберите его здесь." TextWrapping="Wrap" />
+                <TextBlock Text="1. В Google Cloud включите Gmail API, Google Drive API, Google Picker API и Photos Picker API." TextWrapping="Wrap" />
+                <TextBlock Text="2. В разделе Audience добавьте в Test users адрес, с которым будете входить. Без этого Google покажет «Ошибка 403: access_denied»." TextWrapping="Wrap" />
+                <HyperlinkButton Padding="0" Content="Открыть Audience" NavigateUri="https://console.cloud.google.com/auth/audience" />
+                <TextBlock Text="3. В разделе Clients создайте клиент типа Desktop app, скачайте его файл (JSON) и выберите здесь." TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button x:Name="PickClient" Click="OnPickClient" Content="Выбрать файл клиента" />
-                    <HyperlinkButton Content="Открыть Google Cloud" NavigateUri="https://console.cloud.google.com/auth/clients" />
+                    <HyperlinkButton Content="Открыть Clients" NavigateUri="https://console.cloud.google.com/auth/clients" />
                 </StackPanel>
             </StackPanel>
 
