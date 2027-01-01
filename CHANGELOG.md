@@ -1,17 +1,23 @@
-# История версий
+# Changelog
 
-Раздел с номером версии попадает в описание релиза и в окно обновления программы.
+The section with the version number becomes the release description and is shown in the program's update window.
+
+## 1.0.1
+
+- The program has its own icon.
+- Updates work without a GitHub token: the repository is now public. A token saved by version 1.0.0 is removed from Windows Credential Manager.
+- The documentation and release notes are now in English.
 
 ## 1.0.0
 
-Первый выпуск.
+First release.
 
-- SD-карты, USB-накопители и телефоны сами появляются в программе.
-- Единый сендбокс для фото, видео и аудио, импорт без дублей.
-- Сжатие фото, видео и аудио без изменения оригиналов.
-- Фоторедактор: обрезка, поворот, свет, цвет, надпись.
-- Удаление фона, увеличение и шумоподавление на вашем компьютере.
-- Управление программой из Claude Desktop и ChatGPT, просьбы к Claude и правка по описанию через OpenAI по ключу API.
-- Отправка через «Поделиться», буфер обмена, перетаскивание и Gmail.
-- Приём файлов с телефона по Wi-Fi и Bluetooth.
-- Проверка новых версий при запуске и обновление прямо из программы.
+- SD cards, USB drives and phones appear in the program on their own.
+- One sandbox for photos, video and audio, with no duplicates on import.
+- Compression of photos, video and audio that leaves the originals unchanged.
+- Photo editor: crop, rotation, light, color, text.
+- Background removal, upscaling and noise reduction on your computer.
+- Control from Claude Desktop and ChatGPT, requests to Claude and editing by description with OpenAI using an API key.
+- Sending with Share, the clipboard, drag and drop, and Gmail.
+- Receiving files from a phone over Wi-Fi and Bluetooth.
+- A check for new versions at startup and updating from inside the program.

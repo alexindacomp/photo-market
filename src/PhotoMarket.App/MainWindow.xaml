@@ -20,7 +20,15 @@
             <KeyboardAccelerator Key="C" Modifiers="Control" Invoked="OnCopyKey" />
         </Grid.KeyboardAccelerators>
 
-        <TitleBar x:Name="AppTitleBar" Title="PhotoMarket" />
+        <TitleBar x:Name="AppTitleBar" Title="PhotoMarket">
+            <TitleBar.IconSource>
+                <ImageIconSource>
+                    <ImageIconSource.ImageSource>
+                        <SvgImageSource UriSource="ms-appx:///Assets/PhotoMarket.svg" />
+                    </ImageIconSource.ImageSource>
+                </ImageIconSource>
+            </TitleBar.IconSource>
+        </TitleBar>
 
         <NavigationView
             x:Name="Nav"

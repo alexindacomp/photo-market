@@ -1,28 +1,28 @@
 # PhotoMarket
 
-Фото, видео и аудио с любых устройств в одном месте: собрать, поправить, сжать, отправить. Требования и план: [docs/SPEC.md](docs/SPEC.md).
+Photos, videos and audio from any device in one place: collect, edit, compress and send them. Requirements and plan: [docs/SPEC.md](docs/SPEC.md).
 
-## Скачать
+The program's interface is in Russian, so this page gives button names in Russian with a translation.
 
-[PhotoMarket-win-x64.zip](https://github.com/alexindacomp/photo-market/releases/latest/download/PhotoMarket-win-x64.zip), последняя версия. Репозиторий закрытый, поэтому сначала войдите в GitHub под аккаунтом с доступом к нему.
+## Download
 
-Распакуйте архив в папку, куда у вас есть право записи (не в `Program Files`), и запустите `PhotoMarket.exe`. Программа не подписана сертификатом, поэтому Windows при первом запуске может показать предупреждение SmartScreen: нажмите «Подробнее», затем «Выполнить в любом случае».
+[PhotoMarket-win-x64.zip](https://github.com/alexindacomp/photo-market/releases/latest/download/PhotoMarket-win-x64.zip), the latest version.
 
-## Обновления
+Unpack the archive into a folder you can write to (not `Program Files`) and run `PhotoMarket.exe`. The program is not signed with a certificate, so Windows may show a SmartScreen warning on the first run: click "More info", then "Run anyway".
 
-Программа проверяет новые версии при запуске и дальше каждые 6 часов. Если версия вышла, появляется уведомление, а внизу слева пункт «Обновить до…». Обновление ставится кнопкой в программе, после чего она перезапускается.
+## Updates
 
-Для закрытого репозитория нужен [токен GitHub](https://github.com/settings/personal-access-tokens/new) типа fine-grained: Repository access «Only select repositories» → `photo-market`, Permissions → Contents «Read-only». Вставьте его в окне «Ключи и почта». Когда срок токена истечёт, программа попросит новый.
+The program checks for new versions at startup and then every 6 hours. When a version is out, it shows a notice and an «Обновить до…» (Update to…) item at the bottom left. One button installs the update and restarts the program.
 
-## Выпуск новой версии
+## Releasing a new version
 
-1. Поднимите `Version` в [Directory.Build.props](Directory.Build.props).
-2. Добавьте раздел `## <версия>` в [CHANGELOG.md](CHANGELOG.md): его увидят пользователи в окне обновления.
-3. Отправьте изменения в `master`. GitHub Actions прогонит тесты, соберёт программу и выпустит релиз. Без новой версии пайплайн только тестирует и собирает.
+1. Raise `Version` in [Directory.Build.props](Directory.Build.props).
+2. Add a `## <version>` section to [CHANGELOG.md](CHANGELOG.md): users see it in the update window.
+3. Push to `master`. GitHub Actions runs the tests, builds the program and publishes the release. Without a new version the pipeline only tests and builds.
 
-## Запуск и сборка
+## Running and building
 
-Нужны Windows 10 2004 или новее (x64) и .NET 10 SDK. Для сжатия видео и аудио нужен `ffmpeg.exe` в PATH или рядом с программой.
+You need Windows 10 2004 or later (x64) and the .NET 10 SDK. Compressing video and audio needs `ffmpeg.exe` in PATH or next to the program.
 
 ```powershell
 dotnet run --project src\PhotoMarket.App
@@ -30,42 +30,42 @@ dotnet test
 .\publish.ps1
 ```
 
-`publish.ps1` собирает программу в `artifacts\PhotoMarket` через Native AOT. Для него нужны Visual Studio Build Tools с C++.
+`publish.ps1` builds the program into `artifacts\PhotoMarket` with Native AOT. It needs Visual Studio Build Tools with C++.
 
-## Claude и ChatGPT
+## Claude and ChatGPT
 
-В окне программы нажмите «Claude и ChatGPT» внизу слева и следуйте шагам. Для Claude Desktop создаётся файл расширения `.mcpb`, для ChatGPT копируется команда сервера `PhotoMarket.Mcp.exe`.
+Click «Claude и ChatGPT» (Claude and ChatGPT) at the bottom left and follow the steps. For Claude Desktop the program creates an `.mcpb` extension file, for ChatGPT it copies the command that starts the `PhotoMarket.Mcp.exe` server.
 
-- Сервер лежит рядом с программой после `publish.ps1`. При запуске через `dotnet run` его нет.
-- В файл расширения попадает копия сервера. После обновления программы создайте и установите его заново.
-- Сервер работает и при закрытом окне программы. Видит он только сендбокс и подключённые накопители.
+- The server is placed next to the program by `publish.ps1`. It is not there when you use `dotnet run`.
+- The extension file contains a copy of the server. After updating the program, create and install the extension again.
+- The server works even when the program window is closed. It can see only the sandbox and connected drives.
 
-## Ключи и почта
+## Keys and mail
 
-Всё настраивается в окне «Ключи и почта» внизу слева. Ключи и вход в почту хранит диспетчер учётных данных Windows.
+Everything is set up in the «Ключи и почта» (Keys and mail) window at the bottom left. Keys and the mail sign-in are stored in Windows Credential Manager.
 
-- **Claude API** для кнопки «Попросить Claude»: ключ создаётся на [platform.claude.com](https://platform.claude.com/settings/keys). Нужна сборка через `publish.ps1`: инструменты выполняет `PhotoMarket.Mcp.exe`. Модель Claude Opus 5.6 недоступна организациям с нулевым хранением данных: Anthropic хранит её запросы 30 дней.
-- **OpenAI API** для пункта «AI → Изменить по описанию»: ключ создаётся на [platform.openai.com](https://platform.openai.com/api-keys). OpenAI может попросить подтвердить организацию.
+- **Claude API** for the «Попросить Claude» (Ask Claude) button: create a key at [platform.claude.com](https://platform.claude.com/settings/keys). This needs a build made with `publish.ps1`, because `PhotoMarket.Mcp.exe` runs the tools. The Claude Opus 5.6 model is not available to organizations with zero data retention: Anthropic keeps its requests for 30 days.
+- **OpenAI API** for «AI → Изменить по описанию» (AI → Edit by description): create a key at [platform.openai.com](https://platform.openai.com/api-keys). OpenAI may ask you to verify your organization.
 
-Gmail подключается через ваш собственный OAuth-клиент:
+Gmail is connected through your own OAuth client:
 
-1. Создайте проект в [Google Cloud](https://console.cloud.google.com/) и включите в нём Gmail API.
-2. В разделе Google Auth Platform заполните данные приложения, выберите тип аудитории External и добавьте свой адрес в Test users.
-3. В разделе Clients создайте клиент типа Desktop app и скачайте его JSON.
-4. В окне «Ключи и почта» выберите этот файл и нажмите «Войти в Google».
+1. Create a project in [Google Cloud](https://console.cloud.google.com/) and enable the Gmail API in it.
+2. In Google Auth Platform, fill in the app details, choose the External audience and add your address to Test users.
+3. In Clients, create a client of the Desktop app type and download its JSON.
+4. In the «Ключи и почта» window choose this file and click «Войти в Google» (Sign in to Google).
 
-Пока приложение в Google Cloud в статусе Testing, вход действует 7 дней, потом нужно войти снова.
+While the Google Cloud app is in the Testing status, a sign-in lasts 7 days, then you have to sign in again.
 
-## Приём по Bluetooth
+## Receiving over Bluetooth
 
-Один раз свяжите телефон Android с компьютером в параметрах Windows. Затем откройте «Принять с телефона → По Bluetooth» и отправьте файлы с телефона через «Поделиться». iPhone так отправлять не умеет, для него есть Wi-Fi.
+Pair the Android phone with the computer once in Windows settings. Then open «Принять с телефона → По Bluetooth» (Receive from phone → Over Bluetooth) and send files from the phone with Share. An iPhone cannot send files this way, use Wi-Fi for it.
 
-## Полезно знать
+## Good to know
 
-- Сендбокс: `Изображения\PhotoMarket`. Другую папку задаёт переменная среды `PHOTOMARKET_SANDBOX`.
-- Модели AI: `%LOCALAPPDATA%\PhotoMarket\models`, другую папку задаёт `PHOTOMARKET_MODELS`. Скачиваются при первом использовании: 109 МБ для удаления фона и 4,6 МБ для увеличения и шума. Тесты с настоящей моделью пропускаются, если её нет.
-- Проверить обновление без GitHub можно через `PHOTOMARKET_UPDATES`: это адрес JSON в формате последнего релиза GitHub. Токен туда не отправляется.
-- Путь к FFmpeg можно задать переменной `PHOTOMARKET_FFMPEG`.
-- Передача по Wi-Fi: при первом открытии окна с QR-кодом брандмауэр Windows спросит про доступ к сети. Если отказать, телефон не подключится, пока не разрешить PhotoMarket в настройках брандмауэра.
-- Журнал ошибок: `%LOCALAPPDATA%\PhotoMarket\errors.log`.
-- Перед выпуском проверяйте сборку из `publish.ps1`, а не отладочную: Native AOT не передаёт в Windows API некоторые коллекции .NET и вырезает типы элементов, к которым код обращается через `as` или `is` (поэтому плитка сделана отдельным элементом `MediaTile`). Видно это только при запуске.
+- Sandbox: `PhotoMarket` in the Windows Pictures folder. The `PHOTOMARKET_SANDBOX` environment variable sets another folder.
+- AI models: `%LOCALAPPDATA%\PhotoMarket\models`, `PHOTOMARKET_MODELS` sets another folder. They are downloaded on first use: 109 MB for background removal and 4.6 MB for upscaling and noise reduction. Tests that need a real model are skipped when it is missing.
+- To test updating without GitHub, set `PHOTOMARKET_UPDATES` to the address of a JSON file in the format of GitHub's latest release.
+- `PHOTOMARKET_FFMPEG` sets the path to FFmpeg.
+- Wi-Fi transfer: when the QR code window opens for the first time, Windows Firewall asks about network access. If you refuse, the phone cannot connect until you allow PhotoMarket in the firewall settings.
+- Error log: `%LOCALAPPDATA%\PhotoMarket\errors.log`.
+- Before a release, check the `publish.ps1` build, not the debug one: Native AOT does not pass some .NET collections to the Windows API and trims the types of elements that the code reaches through `as` or `is` (this is why the tile is a separate `MediaTile` control). Such problems show up only at run time.

@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -17,19 +16,10 @@ public static class AppVersion
 /// <param name="Notes">Что нового, обычным текстом.</param>
 public sealed record AppUpdate(Version Version, string Notes, Uri Download, long Size, string Sha256);
 
-/// <summary>GitHub не показал релизы: нет токена, он истёк или не даёт доступа к репозиторию.</summary>
-public sealed class UpdateAccessException(string message, bool hasToken) : Exception(message)
-{
-    public bool HasToken => hasToken;
-}
-
-/// <summary>
-/// Находит новую версию в релизах GitHub и ставит её поверх текущей. Репозиторий закрытый, поэтому нужен токен
-/// с правом чтения. Если репозиторий откроют, всё заработает и без токена.
-/// </summary>
+/// <summary>Находит новую версию в релизах GitHub и ставит её поверх текущей.</summary>
 /// <param name="folder">Папка программы.</param>
-/// <param name="source">Другой адрес последнего релиза, для проверки обновлений без GitHub. Токен туда не отправляется.</param>
-public sealed class Updater(string folder, ISecrets secrets, Version current, HttpMessageHandler? handler = null, Uri? source = null)
+/// <param name="source">Другой адрес последнего релиза, для проверки обновлений без GitHub.</param>
+public sealed class Updater(string folder, Version current, HttpMessageHandler? handler = null, Uri? source = null)
 {
     public const string AssetName = "PhotoMarket-win-x64.zip";
     public const string ProgramName = "PhotoMarket.exe";
@@ -50,7 +40,6 @@ public sealed class Updater(string folder, ISecrets secrets, Version current, Ht
     private string Marker => Path.Combine(_work, "installed");
 
     /// <returns>null, если установлена последняя версия.</returns>
-    /// <exception cref="UpdateAccessException">Нужен другой токен.</exception>
     /// <exception cref="ServiceException">GitHub недоступен или ответил непонятно.</exception>
     public async Task<AppUpdate?> CheckAsync(CancellationToken ct = default)
     {
@@ -59,17 +48,6 @@ public sealed class Updater(string folder, ISecrets secrets, Version current, Ht
         {
             using var request = Request(source ?? LatestRelease, "application/vnd.github+json");
             using var response = await http.SendAsync(request, ct);
-            var hasToken = request.Headers.Authorization is not null;
-            switch (response.StatusCode)
-            {
-                case HttpStatusCode.Unauthorized:
-                    throw new UpdateAccessException("Токен GitHub не подошёл или истёк. Создайте новый.", hasToken);
-                case HttpStatusCode.NotFound:
-                    // GitHub намеренно не отличает закрытый репозиторий от несуществующего.
-                    throw new UpdateAccessException(hasToken
-                        ? "Токен GitHub не даёт доступа к релизам программы. Проверьте, что в нём выбран репозиторий photo-market и право Contents."
-                        : "Чтобы получать обновления, добавьте токен GitHub.", hasToken);
-            }
             var body = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode)
                 throw new ServiceException($"GitHub не ответил на проверку обновлений (код {(int)response.StatusCode}). Попробуйте позже.");
@@ -152,6 +130,7 @@ public sealed class Updater(string folder, ISecrets secrets, Version current, Ht
         Try(() => Directory.Delete(_work));
         return updated;
     }
+
     /// <summary>Меняет файлы местами. Чужие файлы в папке, например ffmpeg.exe, не трогает.</summary>
     private void Swap()
     {
@@ -215,15 +194,12 @@ public sealed class Updater(string folder, ISecrets secrets, Version current, Ht
         }
     }
 
-    /// <summary>Сам файл GitHub отдаёт с другого адреса. При переходе туда HttpClient токен не передаёт.</summary>
     private HttpRequestMessage Request(Uri url, string accept)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("PhotoMarket", current.ToString(3)));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        if (source is null && secrets[Secret.GitHubToken] is { } token)
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
     }
 }

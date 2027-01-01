@@ -9,7 +9,7 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>Ключи API, вход в Gmail и токен для обновлений.</summary>
+/// <summary>Ключи API и вход в Gmail.</summary>
 public sealed partial class AccountsDialog : ContentDialog
 {
     private readonly ISecrets _secrets;
@@ -32,7 +32,6 @@ public sealed partial class AccountsDialog : ContentDialog
     {
         Show(ClaudeKey, DeleteClaudeKey, Secret.ClaudeKey);
         Show(OpenAiKey, DeleteOpenAiKey, Secret.OpenAiKey);
-        Show(GitHubToken, DeleteGitHubToken, Secret.GitHubToken);
 
         void Show(PasswordBox box, Button delete, Secret secret)
         {
@@ -58,7 +57,6 @@ public sealed partial class AccountsDialog : ContentDialog
     {
         Save(ClaudeKey, Secret.ClaudeKey);
         Save(OpenAiKey, Secret.OpenAiKey);
-        Save(GitHubToken, Secret.GitHubToken);
 
         void Save(PasswordBox box, Secret secret)
         {
@@ -70,8 +68,6 @@ public sealed partial class AccountsDialog : ContentDialog
     private void OnDeleteClaudeKey(object sender, RoutedEventArgs e) => Delete(Secret.ClaudeKey);
 
     private void OnDeleteOpenAiKey(object sender, RoutedEventArgs e) => Delete(Secret.OpenAiKey);
-
-    private void OnDeleteGitHubToken(object sender, RoutedEventArgs e) => Delete(Secret.GitHubToken);
 
     private void Delete(Secret secret)
     {

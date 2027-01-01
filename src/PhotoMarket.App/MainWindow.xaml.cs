@@ -30,11 +30,12 @@ public sealed partial class MainWindow : Window
     {
         ViewModel = new MainViewModel(_sandbox, new MediaCompressor(_sandbox, _ffmpeg), _models);
         _gmail = new Gmail(_secrets);
-        _updater = new Updater(AppContext.BaseDirectory, _secrets, AppVersion.Current, source: Updater.CustomSource);
+        _updater = new Updater(AppContext.BaseDirectory, AppVersion.Current, source: Updater.CustomSource);
         InitializeComponent();
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "PhotoMarket.ico")); // Для панели задач и Alt+Tab.
         var scale = GetDpiScale();
         AppWindow.Resize(new SizeInt32((int)(1200 * scale), (int)(780 * scale)));
         var presenter = OverlappedPresenter.Create();
@@ -196,15 +197,8 @@ public sealed partial class MainWindow : Window
         return environment;
     }
 
-    private async Task ShowAccountsAsync()
-    {
-        var token = _secrets[Secret.GitHubToken];
+    private async Task ShowAccountsAsync() =>
         await new AccountsDialog(_secrets, _gmail, AppWindow.Id) { XamlRoot = Root.XamlRoot }.ShowAsync();
-        if (_secrets[Secret.GitHubToken] == token)
-            return;
-        UpdateBar.IsOpen = false;
-        _ = CheckForUpdatesAsync();
-    }
 
     /// <summary>Возвращает ключ, а если его ещё нет, сначала открывает окно настройки.</summary>
     private async Task<string?> GetKeyAsync(Secret secret)

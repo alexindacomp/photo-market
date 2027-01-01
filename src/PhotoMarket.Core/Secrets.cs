@@ -6,7 +6,7 @@ namespace PhotoMarket.Core;
 /// <summary>Ошибка внешнего сервиса с текстом, который можно показать пользователю.</summary>
 public sealed class ServiceException(string message, Exception? inner = null) : Exception(message, inner);
 
-public enum Secret { ClaudeKey, OpenAiKey, GoogleClientId, GoogleClientSecret, GmailToken, GmailAddress, GitHubToken }
+public enum Secret { ClaudeKey, OpenAiKey, GoogleClientId, GoogleClientSecret, GmailToken, GmailAddress }
 
 /// <summary>Ключи и токены. Чтение отсутствующего значения возвращает null, запись null удаляет его.</summary>
 public interface ISecrets
@@ -22,29 +22,36 @@ public sealed class WindowsSecrets : ISecrets
 
     private readonly PasswordVault _vault = new();
 
+    public WindowsSecrets()
+    {
+        // Версия 1.0.0 хранила здесь токен GitHub для обновлений. Больше он не нужен.
+        if (Find("GitHubToken") is { } unused)
+            _vault.Remove(unused);
+    }
+
     public string? this[Secret secret]
     {
         get
         {
-            if (Find(secret) is not { } credential)
+            if (Find(secret.ToString()) is not { } credential)
                 return null;
             credential.RetrievePassword();
             return credential.Password;
         }
         set
         {
-            if (Find(secret) is { } old)
+            if (Find(secret.ToString()) is { } old)
                 _vault.Remove(old);
             if (!string.IsNullOrEmpty(value))
                 _vault.Add(new PasswordCredential(Resource, secret.ToString(), value));
         }
     }
 
-    private PasswordCredential? Find(Secret secret)
+    private PasswordCredential? Find(string name)
     {
         try
         {
-            return _vault.Retrieve(Resource, secret.ToString());
+            return _vault.Retrieve(Resource, name);
         }
         catch (COMException ex) when (ex.HResult == NotFound)
         {

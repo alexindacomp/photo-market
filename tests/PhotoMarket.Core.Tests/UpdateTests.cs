@@ -9,7 +9,6 @@ namespace PhotoMarket.Core.Tests;
 public sealed class UpdaterTests : TempFolderTest
 {
     private static readonly Version Current = new(1, 0, 0, 0);
-    private readonly FakeSecrets _secrets = new() { [Secret.GitHubToken] = "token-1" };
 
     [Theory]
     [InlineData("v1.0.1", true)]
@@ -18,29 +17,14 @@ public sealed class UpdaterTests : TempFolderTest
     [InlineData("v0.9.9", false)]
     public async Task Only_a_newer_version_is_offered(string tag, bool offered)
     {
-        var github = new FakeGitHub(Zip(), tag);
-
-        var update = await Updater(github).CheckAsync();
+        var update = await Updater(new FakeGitHub(Zip(), tag)).CheckAsync();
 
         Assert.Equal(offered, update is not null);
-        Assert.Equal("Bearer token-1", Assert.Single(github.Requests).Authorization);
     }
 
     [Theory]
-    [InlineData(404, null, "добавьте токен")]
-    [InlineData(404, "t", "не даёт доступа")]
-    [InlineData(401, "t", "истёк")]
-    public async Task Missing_access_is_explained(int status, string? token, string text)
-    {
-        _secrets[Secret.GitHubToken] = token;
-
-        var error = await Assert.ThrowsAsync<UpdateAccessException>(() => Updater(new FakeWeb((status, "{}"))).CheckAsync());
-
-        Assert.Contains(text, error.Message);
-        Assert.Equal(token is not null, error.HasToken);
-    }
-
-    [Theory]
+    [InlineData(403, "{}")]
+    [InlineData(404, "{}")]
     [InlineData(500, "{}")]
     [InlineData(200, "<html>")]
     [InlineData(200, """{"tag_name":"v2.0.0","assets":[]}""")]
@@ -118,7 +102,7 @@ public sealed class UpdaterTests : TempFolderTest
     }
 
     [Fact]
-    public async Task Token_stays_with_github_when_the_file_is_stored_elsewhere()
+    public async Task File_is_downloaded_when_github_redirects_to_its_storage()
     {
         // Настоящий HttpClient и два адреса: «GitHub» переадресует на «хранилище».
         using var storage = new HttpListener { Prefixes = { "http://127.0.0.1:48731/" } };
@@ -126,28 +110,23 @@ public sealed class UpdaterTests : TempFolderTest
         storage.Start();
         github.Start();
         var zip = Zip(("PhotoMarket.exe", "new"));
-        string? sentToGitHub = null, sentToStorage = null;
         var servers = Task.Run(async () =>
         {
             var first = await github.GetContextAsync();
-            sentToGitHub = first.Request.Headers["Authorization"];
             first.Response.Redirect("http://127.0.0.1:48731/file");
             first.Response.Close();
             var second = await storage.GetContextAsync();
-            sentToStorage = second.Request.Headers["Authorization"];
             second.Response.Close(zip, willBlock: false);
         }, TestContext.Current.CancellationToken);
 
-        await new Updater(Device, _secrets, Current).InstallAsync(new AppUpdate(
+        await new Updater(Device, Current).InstallAsync(new AppUpdate(
             new Version(1, 1, 0), "", new Uri("http://localhost:48732/asset"), zip.Length, Convert.ToHexStringLower(SHA256.HashData(zip))));
         await servers;
 
-        Assert.Equal("Bearer token-1", sentToGitHub);
-        Assert.Null(sentToStorage);
         Assert.Equal("new", Read("PhotoMarket.exe"));
     }
 
-    private Updater Updater(HttpMessageHandler web) => new(Device, _secrets, Current, web);
+    private Updater Updater(HttpMessageHandler web) => new(Device, Current, web);
 
     private string Read(string name) => File.ReadAllText(Path.Combine(Device, name));
 
@@ -167,12 +146,10 @@ public sealed class UpdaterTests : TempFolderTest
 
     private sealed class FakeGitHub(byte[] zip, string tag, string? digest = null) : HttpMessageHandler
     {
-        public List<(Uri Url, string? Authorization)> Requests { get; } = [];
         public Action? Downloading { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Requests.Add((request.RequestUri!, request.Headers.Authorization?.ToString()));
             var isFile = !request.RequestUri!.AbsolutePath.EndsWith("/releases/latest");
             if (isFile)
                 Downloading?.Invoke();

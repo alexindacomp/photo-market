@@ -65,20 +65,6 @@
                     Text="Программа просит только право отправлять письма, читать почту она не может."
                     TextWrapping="Wrap" />
             </StackPanel>
-
-            <StackPanel Spacing="8">
-                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Обновления программы" />
-                <TextBlock Text="Программа лежит в закрытом репозитории GitHub, поэтому для обновлений нужен токен. При создании выберите Only select repositories, photo-market и право Contents: Read-only." TextWrapping="Wrap" />
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <PasswordBox x:Name="GitHubToken" AutomationProperties.Name="Токен GitHub" />
-                    <Button x:Name="DeleteGitHubToken" Grid.Column="1" AutomationProperties.Name="Удалить токен GitHub" Click="OnDeleteGitHubToken" Content="Удалить" />
-                </Grid>
-                <HyperlinkButton Padding="0" Content="Создать токен GitHub" NavigateUri="https://github.com/settings/personal-access-tokens/new" />
-            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </ContentDialog>

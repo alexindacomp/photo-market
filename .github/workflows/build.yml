@@ -1,5 +1,5 @@
-# Тесты и сборка на каждое изменение. Если в master появилась новая версия (Version в Directory.Build.props),
-# после успешных тестов выпускается релиз с готовой программой.
+# Tests and a build on every change. When master gets a new version (Version in Directory.Build.props),
+# a release with the finished program is published after the tests pass.
 name: build
 
 on:

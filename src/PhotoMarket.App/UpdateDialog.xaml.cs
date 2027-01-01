@@ -4,8 +4,6 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-public enum UpdateOutcome { Closed, TokenNeeded, Installed }
-
 /// <summary>Показывает, что нового, и ставит обновление.</summary>
 public sealed partial class UpdateDialog : ContentDialog
 {
@@ -13,8 +11,7 @@ public sealed partial class UpdateDialog : ContentDialog
     private readonly Func<bool> _isBusy;
     private readonly CancellationTokenSource _closed = new();
     private AppUpdate? _update;
-    private UpdateOutcome _outcome;
-    private bool _tokenNeeded;
+    private bool _installed;
     private Task _work = Task.CompletedTask;
 
     /// <param name="update">Уже найденная версия или null, тогда окно проверит само.</param>
@@ -31,7 +28,8 @@ public sealed partial class UpdateDialog : ContentDialog
     /// <summary>Найденная версия, чтобы окно программы показало её и после закрытия.</summary>
     public AppUpdate? Update => _update;
 
-    public async Task<UpdateOutcome> RunAsync()
+    /// <returns>true, если обновление установлено и программу пора перезапустить.</returns>
+    public async Task<bool> RunAsync()
     {
         if (_update is null)
             _work = GuardAsync(CheckAsync);
@@ -40,7 +38,7 @@ public sealed partial class UpdateDialog : ContentDialog
         await ShowAsync();
         _closed.Cancel();
         await _work;
-        return _outcome;
+        return _installed;
     }
 
     private async Task CheckAsync()
@@ -63,17 +61,12 @@ public sealed partial class UpdateDialog : ContentDialog
             if (f >= 1)
                 Status.Text = "Заменяю файлы…";
         }), _closed.Token);
-        _outcome = UpdateOutcome.Installed;
+        _installed = true;
         Hide();
     }
 
     private void OnPrimary(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        if (_tokenNeeded)
-        {
-            _outcome = UpdateOutcome.TokenNeeded;
-            return;
-        }
         args.Cancel = true; // Окно закроется, когда обновление встанет.
         if (_update is not { } update || !_work.IsCompleted)
             return;
@@ -90,12 +83,6 @@ public sealed partial class UpdateDialog : ContentDialog
             await action();
         }
         catch (OperationCanceledException) { }
-        catch (UpdateAccessException ex)
-        {
-            _tokenNeeded = true;
-            PrimaryButtonText = "Указать токен";
-            ShowStatus(ex.Message);
-        }
         catch (ServiceException ex)
         {
             ShowStatus(ex.Message);

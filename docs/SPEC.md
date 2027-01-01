@@ -1,106 +1,105 @@
-# PhotoMarket: краткое ТЗ
+# PhotoMarket: short specification
 
-Программа для Windows: собрать фото, видео и аудио с любых устройств в одном месте, быстро уменьшить, поправить и отправить.
+A Windows program that collects photos, video and audio from any device in one place and lets you quickly compress, edit and send them.
 
-## Принципы
+## Principles
 
-- Исходники на устройстве не изменяются и не удаляются. Импорт всегда копирует.
-- Обработка создаёт новый файл, оригинал в сендбоксе сохраняется.
-- Интерфейс не блокируется: копирование, сжатие и превью идут в фоне и отменяются.
-- Файлы не уходят в сеть без явного действия пользователя. Сама программа обращается только к GitHub, чтобы узнать о новой версии.
-- В сжатых и исправленных копиях остаётся дата съёмки фото, а координаты удаляются.
+- Source files on a device are never changed or deleted. Import always copies.
+- Processing creates a new file, the original stays in the sandbox.
+- The interface never blocks: copying, compression and previews run in the background and can be cancelled.
+- Files do not go to the network without an explicit user action. On its own the program contacts only GitHub, to find out about a new version.
+- Compressed and edited copies keep the date a photo was taken, but the coordinates are removed.
 
-## Стек
+## Stack
 
-| Часть | Решение |
+| Part | Solution |
 |---|---|
-| Язык и платформа | C#, .NET 10, Windows 10 2004 и новее, x64 |
-| Интерфейс | WinUI 3 (Windows App SDK 2.x), MVVM |
-| Фото | Windows Imaging Component; HEIC и RAW через кодеки Windows |
-| Видео и аудио | FFmpeg отдельным процессом |
-| Телефоны по USB | Windows.Devices.Portable (MTP и PTP) |
-| Передача по Wi-Fi | Свой маленький HTTP-сервер на время передачи, QR-код через QRCoder |
-| AI-инструменты | ONNX Runtime с DirectML: видеокарта, а если её не хватает, процессор. Модели BiRefNet lite (MIT) и Real-ESRGAN general x4v3 (BSD) |
-| MCP-сервер | Отдельная консольная программа на официальном C# SDK, связь через stdio |
-| Claude API | Прямые HTTP-запросы: официальный C# SDK не работает в сборке Native AOT. Инструменты ассистенту даёт тот же MCP-сервер |
-| OpenAI API и Gmail API | Прямые HTTP-запросы без дополнительных библиотек |
-| Bluetooth | RFCOMM из Windows и свой приёмник протокола OBEX Object Push |
-| Ключи и вход в почту | Диспетчер учётных данных Windows |
-| Обновления | Релизы GitHub; файлы заменяются перемещением, без отдельного установщика |
-| Сборка и выпуск | GitHub Actions |
-| Сендбокс | Обычная папка без отдельной базы; дубли ищутся по размеру и хешу. SQLite понадобится, когда появятся теги и история |
+| Language and platform | C#, .NET 10, Windows 10 2004 and later, x64 |
+| Interface | WinUI 3 (Windows App SDK 2.x), MVVM |
+| Photos | Windows Imaging Component; HEIC and RAW through Windows codecs |
+| Video and audio | FFmpeg as a separate process |
+| Phones over USB | Windows.Devices.Portable (MTP and PTP) |
+| Wi-Fi transfer | A small built-in HTTP server that runs only during a transfer, QR code made with QRCoder |
+| AI tools | ONNX Runtime with DirectML: the graphics card, or the processor if the card is not enough. BiRefNet lite (MIT) and Real-ESRGAN general x4v3 (BSD) models |
+| MCP server | A separate console program on the official C# SDK, connected through stdio |
+| Claude API | Direct HTTP requests: the official C# SDK does not work in a Native AOT build. The assistant gets its tools from the same MCP server |
+| OpenAI API and Gmail API | Direct HTTP requests without extra libraries |
+| Bluetooth | RFCOMM from Windows and a built-in receiver for the OBEX Object Push protocol |
+| Keys and mail sign-in | Windows Credential Manager |
+| Updates | GitHub releases; files are replaced by moving them, without a separate installer |
+| Build and release | GitHub Actions |
+| Sandbox | A plain folder without a separate database; duplicates are found by size and hash. SQLite will be needed when tags and history appear |
 
-## Структура
+## Structure
 
-- `src/PhotoMarket.Core`: логика без интерфейса (сендбокс, устройства, сжатие).
-- `src/PhotoMarket.App`: окно, страницы, отправка файлов.
-- `src/PhotoMarket.Mcp`: MCP-сервер, которым управляют Claude и ChatGPT.
-- `tests/PhotoMarket.Core.Tests`: автотесты ядра.
+- `src/PhotoMarket.Core`: logic without the interface (sandbox, devices, compression).
+- `src/PhotoMarket.App`: window, pages, sending files.
+- `src/PhotoMarket.Mcp`: the MCP server that Claude and ChatGPT control.
+- `tests/PhotoMarket.Core.Tests`: automated tests of the core.
 
-## Этап 1: сендбокс, накопители, сжатие, отправка
+## Stage 1: sandbox, drives, compression, sending
 
-1. **Устройства.** SD-карта или USB-накопитель появляется в боковой панели сам, без обновления вручную, и исчезает при извлечении.
-   - Готово, когда: между подключением и появлением в списке проходит не больше 2 секунд.
-2. **Просмотр.** Список медиафайлов устройства или сендбокса с превью, фильтр «Все / Фото / Видео / Аудио».
-   - Готово, когда: папка на 1000 файлов открывается без зависания окна.
-3. **Сендбокс.** Папка `Изображения\PhotoMarket`. Импорт с устройства, из проводника перетаскиванием и через выбор файлов.
-   - Готово, когда: повторный импорт того же файла не создаёт дубль, а файл с тем же именем и другим содержимым не перезаписывается.
-4. **Сжатие.** Фото: качество и максимальная сторона. Видео и аудио: три уровня. До и после показывается размер.
-   - Готово, когда: оригинал не изменён, а если результат не меньше исходника, он не сохраняется и об этом сказано.
-5. **Отправка.** Системное меню «Поделиться», копирование файлов в буфер, перетаскивание из программы в окно мессенджера или почты.
-   - Готово, когда: файл вставляется через Ctrl+V и перетаскивается в проводник.
+1. **Devices.** An SD card or USB drive appears in the side panel on its own, without a manual refresh, and disappears when removed.
+   - Done when: no more than 2 seconds pass between connecting a device and seeing it in the list.
+2. **Browsing.** A list of media files on a device or in the sandbox with previews and an "All / Photos / Video / Audio" filter.
+   - Done when: a folder with 1000 files opens without freezing the window.
+3. **Sandbox.** The `PhotoMarket` folder in Windows Pictures. Import from a device, by dragging from File Explorer and by choosing files.
+   - Done when: importing the same file again does not create a duplicate, and a file with the same name but different content is not overwritten.
+4. **Compression.** Photos: quality and maximum side. Video and audio: three levels. The size is shown before and after.
+   - Done when: the original is unchanged, and if the result is not smaller than the source, it is not saved and the user is told so.
+5. **Sending.** The system Share menu, copying files to the clipboard, dragging from the program into a messenger or mail window.
+   - Done when: a file can be pasted with Ctrl+V and dragged to File Explorer.
 
-## Этап 2: фоторедактор, телефоны по USB, Wi-Fi
+## Stage 2: photo editor, phones over USB, Wi-Fi
 
-1. **Фоторедактор.** Обрезка свободно и по пропорциям, поворот на 90°, отражение, яркость, контраст, насыщенность, теплота, одна надпись.
-   - Готово, когда: копия в полном размере совпадает с предпросмотром, а оригинал не изменён.
-2. **Телефоны по USB.** Телефон или камера появляется в списке устройств, папка камеры читается первой. Файлы импортируются так же, как с карты.
-   - Готово, когда: снимки с разблокированного телефона видны без установки программ на него.
-3. **Wi-Fi.** Окно с QR-кодом открывает на телефоне страницу: можно отправить файлы в сендбокс и скачать выбранные на компьютере.
-   - Готово, когда: без ключа из QR-кода сервер ничего не отдаёт, а после закрытия окна адрес не работает.
+1. **Photo editor.** Free crop and crop by aspect ratio, 90° rotation, flip, brightness, contrast, saturation, warmth, one text label.
+   - Done when: the full-size copy matches the preview and the original is unchanged.
+2. **Phones over USB.** A phone or camera appears in the device list, and its camera folder is read first. Files are imported the same way as from a card.
+   - Done when: pictures on an unlocked phone are visible without installing anything on it.
+3. **Wi-Fi.** A window with a QR code opens a page on the phone where you can send files to the sandbox and download the ones selected on the computer.
+   - Done when: the server returns nothing without the key from the QR code, and the address stops working after the window is closed.
 
-## Этап 3: MCP-сервер и локальные AI-инструменты
+## Stage 3: MCP server and local AI tools
 
-1. **AI-инструменты.** Удаление фона, увеличение в 2 и 4 раза, шумоподавление трёх уровней. Считаются на компьютере.
-   - Готово, когда: оригинал не изменён, окно не зависает, а модель скачивается только после согласия и проверяется по хешу.
-2. **MCP-сервер.** Claude и ChatGPT видят список файлов, смотрят фото, импортируют с накопителей, изменяют, сжимают и вызывают AI-инструменты.
-   - Готово, когда: серверу доступны только сендбокс и подключённые накопители, а удалить или перезаписать файл через него нельзя.
-3. **Подключение.** Окно «Claude и ChatGPT» создаёт файл расширения для Claude Desktop и показывает команду для ChatGPT.
-   - Готово, когда: ключ API не нужен, а созданные в чате файлы сами появляются в открытом окне.
+1. **AI tools.** Background removal, 2x and 4x upscaling, noise reduction with three levels. All of it runs on the computer.
+   - Done when: the original is unchanged, the window does not freeze, and a model is downloaded only after consent and checked by its hash.
+2. **MCP server.** Claude and ChatGPT can list files, look at photos, import from drives, edit, compress and call the AI tools.
+   - Done when: the server can reach only the sandbox and connected drives, and cannot be used to delete or overwrite a file.
+3. **Connection.** The "Claude and ChatGPT" window creates an extension file for Claude Desktop and shows the command for ChatGPT.
+   - Done when: no API key is needed, and files created from the chat appear in the open window on their own.
 
-## Этап 4: Claude API, OpenAI API, Gmail, Bluetooth
+## Stage 4: Claude API, OpenAI API, Gmail, Bluetooth
 
-1. **Попросить Claude.** Просьба обычными словами о выбранных файлах или обо всём сендбоксе. Claude сам вызывает инструменты программы, можно уточнять в том же окне.
-   - Готово, когда: ассистенту доступно то же, что и MCP-серверу, и не больше, а просьбу можно прервать, закрыв окно.
-2. **Изменить по описанию.** OpenAI перерисовывает одно фото по тексту.
-   - Готово, когда: результат сохраняется отдельной копией с пропорциями исходника, а имя файла и координаты съёмки в OpenAI не уходят.
-3. **Gmail.** Письмо с выбранными файлами прямо из программы, до 25 МБ вложений.
-   - Готово, когда: письмо уходит только по кнопке «Отправить», а программа просит у Google только право отправлять.
-4. **Bluetooth.** Телефон Android отправляет файлы через «Поделиться», они попадают в сендбокс.
-   - Готово, когда: приём идёт только при открытом окне и только от сопряжённых устройств, а файлы других типов отклоняются.
-5. **Ключи и почта.** Одно окно для ключей и входа в Google.
-   - Готово, когда: ключи не попадают в файлы программы и удаляются одной кнопкой.
+1. **Ask Claude.** A request in plain words about the selected files or the whole sandbox. Claude calls the program's tools itself, and you can follow up in the same window.
+   - Done when: the assistant can reach exactly what the MCP server can and nothing more, and closing the window stops a request.
+2. **Edit by description.** OpenAI redraws one photo from a text description.
+   - Done when: the result is saved as a separate copy with the proportions of the source, and the file name and coordinates are not sent to OpenAI.
+3. **Gmail.** A message with the selected files straight from the program, up to 25 MB of attachments.
+   - Done when: a message is sent only by the Send button, and the program asks Google only for permission to send.
+4. **Bluetooth.** An Android phone sends files with Share and they land in the sandbox.
+   - Done when: files are accepted only while the window is open and only from paired devices, and other file types are rejected.
+5. **Keys and mail.** One window for keys and the Google sign-in.
+   - Done when: keys do not end up in the program's files and can be deleted with one button.
 
-## Версии и обновления
+## Versions and updates
 
-1. **Версия.** Задаётся в одном месте, видна внизу слева, в свойствах файла и в релизе.
-2. **Пайплайн.** Тесты и сборка на каждое изменение, релиз при новой версии в `master`.
-   - Готово, когда: релиз не выходит, если тест не прошёл или версия не описана в CHANGELOG.
-3. **Обновление.** Проверка при запуске и каждые 6 часов, уведомление, установка кнопкой с перезапуском.
-   - Готово, когда: архив сверяется по контрольной сумме, при сбое остаётся прежняя версия, а чужие файлы в папке программы сохраняются.
+1. **Version.** Set in one place, visible at the bottom left, in the file properties and in the release.
+2. **Pipeline.** Tests and a build on every change, a release when `master` gets a new version.
+   - Done when: there is no release if a test fails or the version is not described in the changelog.
+3. **Update.** A check at startup and every 6 hours, a notice, installation with one button and a restart.
+   - Done when: the archive is verified by its checksum, the previous version stays if anything fails, and other files in the program's folder are kept.
 
-## Известные ограничения
+## Known limitations
 
-- Репозиторий закрытый: для скачивания нужен вход в GitHub, для обновлений токен.
-- Программа не подписана сертификатом, поэтому Windows может предупредить при первом запуске.
-
-- Передача по Wi-Fi идёт по HTTP без шифрования: для своей сети, не для общественной.
-- Файлы прямо с телефона нельзя отправить, сжать или изменить, сначала их надо добавить в сендбокс.
-- Bluetooth медленный и для iPhone не подходит, поэтому он не основной канал.
-- В меню «Поделиться» видны только приложения, которые его поддерживают. Для остальных есть буфер и перетаскивание.
-- Удаление фона требует много памяти: около 9 ГБ вместе с файлом подкачки на видеокарте или 7 ГБ на процессоре. Если её нет, программа скажет об этом.
-- Файлы с телефона по USB через MCP недоступны, сначала их надо добавить в сендбокс.
-- Claude не генерирует изображения: он анализирует фото и вызывает инструменты программы.
-- «Попросить Claude» и «Изменить по описанию» требуют платный API-ключ. Без ключа Claude и ChatGPT управляют программой из своих клиентов через MCP. Удаление фона, увеличение и шумоподавление работают без ключа.
-- Если фильтр безопасности Claude отклонил просьбу, API может сам повторить её на другой модели Claude.
-- Для Gmail нужен свой OAuth-клиент Google. Пока он в режиме Testing, вход действует 7 дней.
+- The interface is only in Russian.
+- The program is not signed with a certificate, so Windows may show a warning on the first run.
+- Wi-Fi transfer uses HTTP without encryption: it is meant for your own network, not a public one.
+- Files cannot be sent, compressed or edited directly on a phone, they have to be added to the sandbox first.
+- Bluetooth is slow and does not work with an iPhone, so it is not the main channel.
+- The Share menu shows only the apps that support it. For the others there are the clipboard and drag and drop.
+- Background removal needs a lot of memory: about 9 GB including the page file on a graphics card, or 7 GB on a processor. If there is not enough, the program says so.
+- Files on a phone connected over USB are not available through MCP, they have to be added to the sandbox first.
+- Claude does not generate images: it analyzes photos and calls the program's tools.
+- "Ask Claude" and "Edit by description" need a paid API key. Without a key, Claude and ChatGPT control the program from their own clients through MCP. Background removal, upscaling and noise reduction work without a key.
+- If Claude's safety filter declines a request, the API may repeat it on another Claude model by itself.
+- Gmail needs your own Google OAuth client. While it is in Testing mode, a sign-in lasts 7 days.

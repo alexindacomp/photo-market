@@ -31,12 +31,6 @@ public sealed partial class MainWindow
         {
             ShowUpdate(await _updater.CheckAsync());
         }
-        catch (UpdateAccessException ex)
-        {
-            VersionItem.Content = "Включить обновления";
-            if (ex.HasToken)
-                ShowUpdateBar(ex.Message, InfoBarSeverity.Warning);
-        }
         catch (ServiceException) { }
         catch (Exception ex)
         {
@@ -53,14 +47,10 @@ public sealed partial class MainWindow
         if (update is null)
             UpdateBar.IsOpen = false;
         else if (isNew) // Закрытое уведомление о той же версии снова не появляется.
-            ShowUpdateBar($"Вышла новая версия {update.Version}. У вас {AppVersion.Text}.", InfoBarSeverity.Informational);
-    }
-
-    private void ShowUpdateBar(string text, InfoBarSeverity severity)
-    {
-        UpdateBar.Message = text;
-        UpdateBar.Severity = severity;
-        UpdateBar.IsOpen = true;
+        {
+            UpdateBar.Message = $"Вышла новая версия {update.Version}. У вас {AppVersion.Text}.";
+            UpdateBar.IsOpen = true;
+        }
     }
 
     private async void OnOpenUpdate(object sender, RoutedEventArgs e) => await OpenUpdateAsync();
@@ -68,16 +58,13 @@ public sealed partial class MainWindow
     private async Task OpenUpdateAsync()
     {
         var dialog = new UpdateDialog(_updater, _update, () => ViewModel.IsBusy) { XamlRoot = Root.XamlRoot };
-        var outcome = await dialog.RunAsync();
-        if (outcome == UpdateOutcome.Installed)
+        if (await dialog.RunAsync())
         {
             Restart();
             return;
         }
         if (dialog.Update is { } update)
             ShowUpdate(update);
-        if (outcome == UpdateOutcome.TokenNeeded)
-            await ShowAccountsAsync();
     }
 
     private void Restart()
