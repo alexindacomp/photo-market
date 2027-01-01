@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>PhotoMarket</AssemblyName>
+    <RootNamespace>PhotoMarket.App</RootNamespace>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Без этого PhotoMarket.pri с разметкой окон не попадает в публикацию, и программа падает при запуске. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PublishAot>true</PublishAot>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Только нужные части Windows App SDK: полный пакет добавляет десятки мегабайт AI-библиотек. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <ProjectReference Include="..\PhotoMarket.Core\PhotoMarket.Core.csproj" />
+  </ItemGroup>
+</Project>

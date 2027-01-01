@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="PhotoMarket.App.AccountsDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Ключи и почта"
+    CloseButtonText="Закрыть"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnSave"
+    PrimaryButtonText="Сохранить ключи"
+    Style="{ThemeResource DefaultContentDialogStyle}">
+    <ScrollViewer>
+        <StackPanel Width="428" Margin="0,0,16,0" Spacing="20">
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="Ключи и вход в почту хранятся зашифрованными в диспетчере учётных данных Windows. Запросы по ключам оплачиваются с вашего счёта у Anthropic и OpenAI, подписки на Claude и ChatGPT их не покрывают."
+                TextWrapping="Wrap" />
+
+            <StackPanel Spacing="8">
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Claude API" />
+                <TextBlock Text="Для кнопки «Попросить Claude»." TextWrapping="Wrap" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="ClaudeKey" AutomationProperties.Name="Ключ Claude API" />
+                    <Button x:Name="DeleteClaudeKey" Grid.Column="1" AutomationProperties.Name="Удалить ключ Claude" Click="OnDeleteClaudeKey" Content="Удалить" />
+                </Grid>
+                <HyperlinkButton Padding="0" Content="Получить ключ Claude" NavigateUri="https://platform.claude.com/settings/keys" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{ThemeResource BodyStrongTextBlockStyle}" Text="OpenAI API" />
+                <TextBlock Text="Для изменения фото по описанию." TextWrapping="Wrap" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="OpenAiKey" AutomationProperties.Name="Ключ OpenAI API" />
+                    <Button x:Name="DeleteOpenAiKey" Grid.Column="1" AutomationProperties.Name="Удалить ключ OpenAI" Click="OnDeleteOpenAiKey" Content="Удалить" />
+                </Grid>
+                <HyperlinkButton Padding="0" Content="Получить ключ OpenAI" NavigateUri="https://platform.openai.com/api-keys" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Gmail" />
+                <TextBlock x:Name="MailStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                <StackPanel x:Name="MailSetup" Spacing="8">
+                    <TextBlock Text="1. В Google Cloud включите Gmail API и создайте OAuth-клиент типа Desktop app. Подробные шаги есть в README." TextWrapping="Wrap" />
+                    <HyperlinkButton Padding="0" Content="Открыть Google Cloud" NavigateUri="https://console.cloud.google.com/auth/clients" />
+                    <TextBlock Text="2. Скачайте файл клиента (JSON) и выберите его здесь." TextWrapping="Wrap" />
+                    <TextBlock Text="3. Войдите в Google в браузере." TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="PickClient" Click="OnPickClient" Content="Выбрать файл клиента" />
+                        <Button x:Name="SignIn" Click="OnSignIn" Content="Войти в Google" />
+                    </StackPanel>
+                </StackPanel>
+                <Button x:Name="SignOut" Click="OnSignOut" Content="Отключить почту" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="Программа просит только право отправлять письма, читать почту она не может."
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="8">
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{ThemeResource BodyStrongTextBlockStyle}" Text="Обновления программы" />
+                <TextBlock Text="Программа лежит в закрытом репозитории GitHub, поэтому для обновлений нужен токен. При создании выберите Only select repositories, photo-market и право Contents: Read-only." TextWrapping="Wrap" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="GitHubToken" AutomationProperties.Name="Токен GitHub" />
+                    <Button x:Name="DeleteGitHubToken" Grid.Column="1" AutomationProperties.Name="Удалить токен GitHub" Click="OnDeleteGitHubToken" Content="Удалить" />
+                </Grid>
+                <HyperlinkButton Padding="0" Content="Создать токен GitHub" NavigateUri="https://github.com/settings/personal-access-tokens/new" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

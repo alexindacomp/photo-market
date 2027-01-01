@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="PhotoMarket.App.CompressDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Сжать файлы"
+    CloseButtonText="Отмена"
+    DefaultButton="Primary"
+    PrimaryButtonText="Сжать"
+    Style="{ThemeResource DefaultContentDialogStyle}">
+    <StackPanel MinWidth="360" Spacing="20">
+        <StackPanel x:Name="PhotoPanel" Spacing="12">
+            <Slider x:Name="Quality" Header="Качество фото" Maximum="95" Minimum="40" StepFrequency="5" Value="80" />
+            <ComboBox x:Name="MaxSide" HorizontalAlignment="Stretch" Header="Длинная сторона фото" SelectedIndex="1">
+                <ComboBoxItem Content="Не менять" />
+                <ComboBoxItem Content="2560 пикселей" />
+                <ComboBoxItem Content="1920 пикселей" />
+                <ComboBoxItem Content="1280 пикселей" />
+            </ComboBox>
+        </StackPanel>
+        <RadioButtons x:Name="Level" Header="Видео и аудио" SelectedIndex="1">
+            <x:String>Лучше качество (видео до 1920 пикселей)</x:String>
+            <x:String>Баланс (до 1280)</x:String>
+            <x:String>Минимальный размер (до 854)</x:String>
+        </RadioButtons>
+        <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Оригиналы не изменятся. Копии появятся в сендбоксе без координат съёмки." TextWrapping="Wrap" />
+    </StackPanel>
+</ContentDialog>

@@ -1,0 +1,351 @@
+using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.UI.Xaml.Controls;
+using PhotoMarket.Core;
+
+namespace PhotoMarket.App;
+
+/// <summary>Сендбокс, накопитель или телефон. У телефона нет пути к папке, поэтому <paramref name="Root"/> пуст.</summary>
+public sealed record MediaSource(string Title, string Root, bool IsSandbox = false, Phone? Phone = null);
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly Sandbox _sandbox;
+    private readonly MediaCompressor _compressor;
+    private readonly AiModelStore _models;
+    private readonly PhotoAi _ai;
+    private readonly OpenAiImages _images;
+    private readonly MediaSource _sandboxSource;
+    private readonly List<MediaItem> _all = [];
+    private IReadOnlyList<MediaItem> _selection = [];
+    private CancellationTokenSource? _scan;
+    private CancellationTokenSource? _operation;
+
+    public MainViewModel(Sandbox sandbox, MediaCompressor compressor, AiModelStore models)
+    {
+        _sandbox = sandbox;
+        _compressor = compressor;
+        _models = models;
+        _ai = new PhotoAi(sandbox, models);
+        _images = new OpenAiImages(sandbox);
+        _sandboxSource = new MediaSource("Сендбокс", sandbox.Root, IsSandbox: true);
+        Source = _sandboxSource;
+    }
+
+    /// <summary>Просит окно выделить файлы, например только что сжатые.</summary>
+    public event Action<IReadOnlyList<MediaItem>>? SelectRequested;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanImport), nameof(IsDevice), nameof(CanSend), nameof(CanCompress), nameof(CanEdit), nameof(CanUseAi))]
+    public partial MediaSource Source { get; private set; }
+
+    [ObservableProperty] public partial ObservableCollection<MediaItem> Items { get; private set; } = [];
+    [ObservableProperty] public partial string CountText { get; private set; } = "";
+    [ObservableProperty] public partial string SelectionText { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanImport), nameof(CanSend), nameof(CanCompress), nameof(CanUseAi))]
+    public partial bool HasSelection { get; private set; }
+
+    [ObservableProperty] public partial bool IsScanning { get; private set; }
+    [ObservableProperty] public partial bool IsEmpty { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanImport), nameof(CanCompress), nameof(CanUseAi), nameof(IsIdle))]
+    public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty] public partial string BusyText { get; private set; } = "";
+    [ObservableProperty] public partial double BusyPercent { get; private set; }
+
+    /// <summary>Операция идёт, но сколько осталось, неизвестно.</summary>
+    [ObservableProperty] public partial bool IsProgressUnknown { get; private set; }
+
+    [ObservableProperty] public partial bool IsNoticeOpen { get; set; }
+    [ObservableProperty] public partial string NoticeText { get; private set; } = "";
+    [ObservableProperty] public partial InfoBarSeverity NoticeSeverity { get; private set; }
+
+    public bool IsIdle => !IsBusy;
+    public bool CanImport => HasSelection && !IsBusy && !Source.IsSandbox;
+    public bool IsDevice => !Source.IsSandbox;
+
+    /// <summary>Другие программы не умеют читать файлы прямо с телефона, сначала их надо скопировать.</summary>
+    public bool CanSend => HasSelection && Source.Phone is null;
+    public bool CanCompress => CanSend && !IsBusy;
+    public bool CanEdit => CanSend && _selection is [{ Kind: MediaKind.Photo }];
+    public bool CanUseAi => CanCompress && _selection.Any(i => i.Kind == MediaKind.Photo);
+
+    public string EmptyText => _all.Count > 0
+        ? "Файлов этого типа здесь нет."
+        : Source.IsSandbox
+            ? "Здесь пока пусто. Перетащите сюда файлы или подключите SD-карту, USB-накопитель или телефон."
+            : Source.Phone is not null
+                ? "Телефон не показал файлы. Разблокируйте его, разрешите доступ (на Android выберите «Передача файлов») и нажмите F5."
+                : "На этом устройстве нет фото, видео и аудио.";
+
+    public MediaKind? Filter
+    {
+        get;
+        set
+        {
+            field = value;
+            Rebuild();
+        }
+    }
+
+    public IReadOnlyList<MediaItem> Selection
+    {
+        get => _selection;
+        set
+        {
+            _selection = value;
+            HasSelection = value.Count > 0;
+            SelectionText = $"Выбрано: {value.Count} · {FileSize.Format(value.Sum(i => i.Size))}";
+            OnPropertyChanged(nameof(CanEdit));
+            OnPropertyChanged(nameof(CanUseAi));
+        }
+    }
+
+    public Task OpenSandboxAsync() => OpenAsync(_sandboxSource);
+
+    public Task ReloadAsync() => OpenAsync(Source);
+
+    public async Task OpenAsync(MediaSource source)
+    {
+        _scan?.Cancel();
+        using var scan = new CancellationTokenSource();
+        _scan = scan;
+        Source = source;
+        _all.Clear();
+        Rebuild();
+        IsScanning = true;
+        try
+        {
+            var batches = source.Phone is { } phone
+                ? PhoneScanner.ScanAsync(phone.Root, scan.Token)
+                : MediaScanner.ScanAsync(source.Root, scan.Token);
+            await foreach (var batch in batches)
+            {
+                if (scan.IsCancellationRequested)
+                    return;
+                _all.AddRange(batch);
+                foreach (var item in batch.Where(Matches))
+                    Items.Add(item);
+                UpdateCount();
+            }
+            _all.Sort((a, b) => b.ModifiedUtc.CompareTo(a.ModifiedUtc));
+            if (!HasSelection) // Пересортировка сбросила бы выбор, сделанный во время загрузки.
+                Rebuild();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
+        {
+            if (_scan == scan)
+                Notify($"Не удалось прочитать «{source.Title}»: {ex.Message}", InfoBarSeverity.Error);
+        }
+        finally
+        {
+            if (_scan == scan)
+            {
+                _scan = null;
+                IsScanning = false;
+                UpdateCount();
+            }
+        }
+    }
+
+    public Task ImportSelectionAsync()
+    {
+        var items = Selection;
+        return RunAsync("Импорт", async (progress, ct) => await ShowImportedAsync(await _sandbox.ImportAsync(items, progress, ct)));
+    }
+
+    /// <summary>Импортирует файлы и папки. Всё, что не медиа, пропускается.</summary>
+    public Task ImportAsync(IReadOnlyList<string> paths) => RunAsync("Импорт", async (progress, ct) =>
+    {
+        var files = await Task.Run(() => paths.SelectMany(ExpandMedia).ToList(), ct);
+        if (files.Count == 0)
+        {
+            Notify("Среди этих файлов нет фото, видео или аудио.", InfoBarSeverity.Warning);
+            return;
+        }
+
+        await ShowImportedAsync(await _sandbox.ImportAsync(files, progress, ct));
+    });
+
+    private async Task ShowImportedAsync(IReadOnlyList<ImportResult> results)
+    {
+        var imported = results.Count(r => r.Status == ImportStatus.Imported);
+        var duplicates = results.Count(r => r.Status == ImportStatus.Duplicate);
+        var failed = results.Where(r => r.Status == ImportStatus.Failed).ToList();
+        var text = $"Добавлено в сендбокс: {imported}.";
+        if (duplicates > 0)
+            text += $" Уже были там: {duplicates}.";
+        if (failed.Count > 0)
+            text += $" Не скопировано: {failed.Count}. {Path.GetFileName(failed[0].Source)}: {failed[0].Error}";
+        Notify(text, failed.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+
+        if (Source.IsSandbox)
+            await ShowInSandboxAsync(results.Select(r => r.Path));
+    }
+
+    public Task CompressSelectionAsync(CompressionOptions options)
+    {
+        var items = Selection;
+        return RunAsync("Сжатие", async (progress, ct) =>
+        {
+            var results = await _compressor.CompressAsync(items, options, progress, ct);
+            var done = results.Where(r => r.Status == CompressionStatus.Compressed).ToList();
+            var notSmaller = results.Count(r => r.Status == CompressionStatus.NotSmaller);
+            var failed = results.Where(r => r.Status == CompressionStatus.Failed).ToList();
+
+            var parts = new List<string>();
+            if (done.Count > 0)
+            {
+                var before = done.Sum(r => r.Source.Size);
+                var after = done.Sum(r => r.ResultSize);
+                parts.Add($"Было {FileSize.Format(before)}, стало {FileSize.Format(after)} (−{100 - 100 * after / before}%).");
+            }
+            if (notSmaller > 0)
+                parts.Add($"Уже сжаты, копия не создана: {notSmaller}.");
+            if (failed.Count > 0)
+                parts.Add($"Не удалось: {failed.Count}. {failed[0].Source.Name}: {failed[0].Error}");
+            Notify(string.Join(" ", parts),
+                failed.Count > 0 ? InfoBarSeverity.Warning
+                : done.Count > 0 ? InfoBarSeverity.Success : InfoBarSeverity.Informational);
+
+            if (done.Count > 0)
+                await ShowInSandboxAsync(done.Select(r => r.Path));
+        });
+    }
+
+    public Task DownloadModelAsync(AiModel model) => RunAsync("Скачивание модели", (progress, ct) =>
+        _models.DownloadAsync(model, new Progress<double>(f =>
+            progress.Report(new OperationProgress(0, 1, FileSize.Format(model.Size), f))), ct));
+
+    /// <summary>Обрабатывает выбранные фото. Видео и аудио из выбора пропускаются.</summary>
+    public Task UseAiAsync(string title, IReadOnlyList<MediaItem> photos, AiRequest request) => RunAsync(title, async (progress, ct) =>
+    {
+        var results = await _ai.ProcessAsync(photos, request, progress, ct);
+        var done = results.Where(r => r.Path is not null).ToList();
+        var failed = results.Where(r => r.Error is not null).ToList();
+        var text = done.Count > 0 ? $"{title}: готово, копий в сендбоксе: {done.Count}." : "";
+        if (failed.Count > 0)
+            text += $" Не удалось: {failed.Count}. {failed[0].Source.Name}: {failed[0].Error}";
+        Notify(text.Trim(), failed.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+        if (done.Count > 0)
+            await ShowInSandboxAsync(done.Select(r => r.Path));
+    });
+
+    public Task DescribeAsync(string apiKey, MediaItem photo, string description) => RunAsync("Изменение по описанию", async (_, ct) =>
+    {
+        var path = await _images.EditAsync(apiKey, photo, description, ct);
+        await ShowInSandboxAsync([path]);
+        Notify("Изменённая копия сохранена в сендбокс.", InfoBarSeverity.Success);
+    });
+
+    /// <summary>Добавляет в открытый сендбокс файлы, созданные другой программой. Выбор и прокрутка не сбиваются.</summary>
+    /// <returns>false, если список сейчас меняется и надо повторить позже.</returns>
+    public bool AddNewFiles(IReadOnlyList<MediaItem> files)
+    {
+        if (IsBusy || IsScanning)
+            return false;
+        if (!Source.IsSandbox)
+            return true; // Список прочитается заново при открытии сендбокса.
+        var known = _all.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files.Where(f => known.Add(f.Path)))
+        {
+            _all.Insert(0, file);
+            if (Matches(file))
+                Items.Insert(0, file);
+        }
+        UpdateCount();
+        return true;
+    }
+
+    public void CancelOperation() => _operation?.Cancel();
+
+    public void Notify(string text, InfoBarSeverity severity)
+    {
+        NoticeText = text;
+        NoticeSeverity = severity;
+        IsNoticeOpen = true;
+    }
+
+    /// <summary>Открывает сендбокс и выделяет в нём эти файлы.</summary>
+    public async Task ShowInSandboxAsync(IEnumerable<string?> paths)
+    {
+        var wanted = paths.OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Selection = [];
+        await OpenSandboxAsync();
+        var items = Items.Where(i => wanted.Contains(i.Path)).ToList();
+        if (items.Count > 0)
+            SelectRequested?.Invoke(items);
+    }
+
+    private async Task RunAsync(string title, Func<IProgress<OperationProgress>, CancellationToken, Task> action)
+    {
+        if (IsBusy)
+        {
+            Notify("Дождитесь окончания текущей операции или отмените её.", InfoBarSeverity.Informational);
+            return;
+        }
+        using var operation = new CancellationTokenSource();
+        _operation = operation;
+        IsNoticeOpen = false;
+        BusyText = $"{title}…";
+        BusyPercent = 0;
+        IsProgressUnknown = true;
+        IsBusy = true;
+        try
+        {
+            await action(new Progress<OperationProgress>(p =>
+            {
+                BusyText = $"{title}: {p.Done + 1} из {p.Total} · {p.CurrentName}";
+                BusyPercent = p.Fraction * 100;
+                IsProgressUnknown = false;
+            }), operation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Notify($"{title}: отменено. Готовые файлы остались в сендбоксе.", InfoBarSeverity.Informational);
+            if (Source.IsSandbox)
+                await ReloadAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MediaProcessingException or ServiceException)
+        {
+            Notify($"{title}: {ex.Message}", InfoBarSeverity.Error);
+        }
+        catch (Exception ex)
+        {
+            // Ошибка в одном файле не должна закрывать программу вместе с остальной работой.
+            ErrorLog.Write(ex);
+            Notify($"{title}: непредвиденная ошибка. Подробности в {ErrorLog.FilePath}", InfoBarSeverity.Error);
+        }
+        finally
+        {
+            _operation = null;
+            IsBusy = false;
+        }
+    }
+
+    private bool Matches(MediaItem item) => Filter is null || item.Kind == Filter;
+
+    private void Rebuild()
+    {
+        Items = new ObservableCollection<MediaItem>(_all.Where(Matches));
+        UpdateCount();
+    }
+
+    private void UpdateCount()
+    {
+        CountText = Items.Count == 0 ? "" : $"{Items.Count} · {FileSize.Format(Items.Sum(i => i.Size))}";
+        IsEmpty = Items.Count == 0 && !IsScanning;
+        OnPropertyChanged(nameof(EmptyText));
+    }
+
+    private static IEnumerable<string> ExpandMedia(string path) =>
+        Directory.Exists(path) ? MediaScanner.Enumerate(path).Select(i => i.Path)
+        : MediaTypes.KindOf(path) is not null ? [path]
+        : [];
+}

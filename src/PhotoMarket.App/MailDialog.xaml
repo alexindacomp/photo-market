@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="PhotoMarket.App.MailDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Отправить через Gmail"
+    CloseButtonText="Отмена"
+    PrimaryButtonClick="OnSend"
+    PrimaryButtonText="Отправить"
+    Style="{ThemeResource DefaultContentDialogStyle}">
+    <StackPanel Width="440" Spacing="12">
+        <TextBlock x:Name="From" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        <TextBox x:Name="To" Header="Кому" InputScope="EmailSmtpAddress" PlaceholderText="Несколько адресов через запятую" TextChanged="OnRecipientsChanged" />
+        <TextBox x:Name="Subject" Header="Тема" MaxLength="500" />
+        <TextBox x:Name="Body" Height="110" AcceptsReturn="True" Header="Текст" TextWrapping="Wrap" />
+        <TextBlock x:Name="Attachments" TextWrapping="Wrap" />
+        <ProgressBar x:Name="Sending" AutomationProperties.Name="Отправка письма" Maximum="1" Visibility="Collapsed" />
+        <TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
+    </StackPanel>
+</ContentDialog>

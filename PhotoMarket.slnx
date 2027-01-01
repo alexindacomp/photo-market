@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PhotoMarket.App/PhotoMarket.App.csproj" />
+    <Project Path="src/PhotoMarket.Core/PhotoMarket.Core.csproj" />
+    <Project Path="src/PhotoMarket.Mcp/PhotoMarket.Mcp.csproj">
+      <Platform Project="x64" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PhotoMarket.Core.Tests/PhotoMarket.Core.Tests.csproj" />
+  </Folder>
+</Solution>

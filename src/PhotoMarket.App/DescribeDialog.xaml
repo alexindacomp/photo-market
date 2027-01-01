@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="PhotoMarket.App.DescribeDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Изменить по описанию"
+    CloseButtonText="Отмена"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="False"
+    PrimaryButtonText="Изменить"
+    Style="{ThemeResource DefaultContentDialogStyle}">
+    <StackPanel Width="420" Spacing="12">
+        <TextBox
+            x:Name="Prompt"
+            Height="120"
+            AcceptsReturn="True"
+            Header="Что изменить"
+            MaxLength="4000"
+            PlaceholderText="Например: убери людей на заднем плане"
+            TextChanged="OnPromptChanged"
+            TextWrapping="Wrap" />
+        <TextBlock
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="Фото до 2048 пикселей уйдёт в OpenAI, запрос платный. Модель рисует снимок заново, поэтому лица и мелкие детали могут немного измениться. Результат сохранится отдельной копией. Это занимает до двух минут."
+            TextWrapping="Wrap" />
+    </StackPanel>
+</ContentDialog>

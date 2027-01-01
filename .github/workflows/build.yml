@@ -1,0 +1,96 @@
+# Тесты и сборка на каждое изменение. Если в master появилась новая версия (Version в Directory.Build.props),
+# после успешных тестов выпускается релиз с готовой программой.
+name: build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+
+env:
+  ASSET: PhotoMarket-win-x64.zip
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3, got '$version'" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: dotnet test --project tests/PhotoMarket.Core.Tests
+
+      - name: Build
+        run: ./publish.ps1
+
+      - name: Pack
+        run: |
+          foreach ($name in 'PhotoMarket.exe', 'PhotoMarket.Mcp.exe', 'PhotoMarket.pri') {
+            if (-not (Test-Path "artifacts/PhotoMarket/$name")) { throw "$name is missing" }
+          }
+          [IO.Compression.ZipFile]::CreateFromDirectory("$pwd/artifacts/PhotoMarket", "$pwd/$env:ASSET")
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PhotoMarket
+          path: ${{ env.ASSET }}
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check whether this version is already released
+        id: check
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "v$VERSION is already released"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v8
+        if: steps.check.outputs.new
+        with:
+          name: PhotoMarket
+
+      - name: Release
+        if: steps.check.outputs.new
+        run: |
+          awk -v heading="## $VERSION" '$0 == heading { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section '## $VERSION'"
+            exit 1
+          fi
+          gh release create "v$VERSION" "$ASSET" --target "$GITHUB_SHA" --title "PhotoMarket $VERSION" --notes-file notes.md

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="PhotoMarket.App.BluetoothDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Приём по Bluetooth"
+    CloseButtonText="Закончить"
+    Style="{ThemeResource DefaultContentDialogStyle}">
+    <StackPanel Width="420" Spacing="16">
+        <StackPanel Spacing="8">
+            <TextBlock Text="1. Один раз свяжите телефон с компьютером в параметрах Bluetooth." TextWrapping="Wrap" />
+            <Button Click="OnOpenSettings" Content="Открыть параметры Bluetooth" />
+            <TextBlock Text="2. На телефоне выберите файлы, затем «Поделиться», Bluetooth и этот компьютер." TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+        <ProgressBar x:Name="Transfer" AutomationProperties.Name="Приём файла" Maximum="1" Visibility="Collapsed" />
+        <TextBlock
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{ThemeResource CaptionTextBlockStyle}"
+            Text="Файлы сразу попадают в сендбокс. Приём работает, пока открыто это окно. iPhone не умеет отправлять файлы по Bluetooth, для него и для видео лучше Wi-Fi: Bluetooth намного медленнее."
+            TextWrapping="Wrap" />
+    </StackPanel>
+</ContentDialog>
