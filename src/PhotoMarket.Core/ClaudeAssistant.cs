@@ -8,12 +8,12 @@ namespace PhotoMarket.Core;
 
 public sealed record AssistantTool(string Name, string Title, string Description, JsonElement Schema);
 
-/// <param name="Content">Блоки text и image в формате Claude API.</param>
+/// <param name="Content">text and image blocks in the Claude API format.</param>
 public sealed record AssistantToolResult(JsonArray Content, bool IsError);
 
 public interface IAssistantTools
 {
-    /// <summary>Правила работы с инструментами, которые даёт сам сервер.</summary>
+    /// <summary>The rules for using the tools, provided by the server itself.</summary>
     string Instructions { get; }
 
     IReadOnlyList<AssistantTool> Tools { get; }
@@ -22,25 +22,25 @@ public interface IAssistantTools
 }
 
 /// <summary>
-/// Разговор с Claude через API. Claude сам вызывает инструменты программы, пока не выполнит просьбу.
-/// Запросы идут напрямую по HTTP: официальный SDK для C# не работает в сборке Native AOT.
+/// A conversation with Claude through the API. Claude calls the program's tools itself until the request is done.
+/// Requests go directly over HTTP: the official C# SDK does not work in a Native AOT build.
 /// </summary>
 public sealed class ClaudeAssistant(string apiKey, IAssistantTools tools, HttpMessageHandler? handler = null) : IDisposable
 {
     private const string Model = "claude-opus-5-6";
     private const int MaxTokens = 16_000;
-    private const int MaxSteps = 30; // Защита от бесконечного цикла: каждый шаг стоит денег.
+    private const int MaxSteps = 30; // Protection against an endless loop: every step costs money.
     private const int MaxListedFiles = 100;
     private const int MaxRetries = 2;
     private static readonly Uri Endpoint = new("https://api.anthropic.com/v1/messages");
 
     private readonly HttpClient _http = new(handler ?? new SocketsHttpHandler()) { Timeout = TimeSpan.FromMinutes(10) };
 
-    // История только дополняется: API отклоняет разговор, в котором изменили прежние сообщения.
+    // The history is append-only: the API rejects a conversation whose earlier messages were changed.
     private readonly JsonArray _messages = [];
 
-    /// <summary>Выполняет просьбу и возвращает ответ. При ошибке или отмене просьба убирается из истории.</summary>
-    /// <param name="progress">Название инструмента, который сейчас работает.</param>
+    /// <summary>Carries out a request and returns the answer. On an error or cancellation the request is removed from the history.</summary>
+    /// <param name="progress">The name of the tool that is running now.</param>
     public async Task<string> AskAsync(
         string request, IReadOnlyList<MediaItem> selection, IProgress<string>? progress = null, CancellationToken ct = default)
     {
@@ -115,7 +115,7 @@ public sealed class ClaudeAssistant(string apiKey, IAssistantTools tools, HttpMe
             ["messages"] = _messages.DeepClone(),
             ["output_config"] = new JsonObject { ["effort"] = "medium" },
             ["cache_control"] = new JsonObject { ["type"] = "ephemeral" },
-            ["fallbacks"] = "default", // При ложном срабатывании фильтра ответит другая модель Claude.
+            ["fallbacks"] = "default", // If the filter triggers by mistake, another Claude model will answer.
         }.ToJsonString();
 
         for (var attempt = 0; ; attempt++)
@@ -167,8 +167,8 @@ public sealed class ClaudeAssistant(string apiKey, IAssistantTools tools, HttpMe
     }
 
     /// <summary>
-    /// Если ответ посередине подхватила другая модель, размышления и вызовы до этого места недействительны:
-    /// их нельзя ни выполнять, ни отправлять обратно.
+    /// If another model took over in the middle of an answer, the thinking and tool calls before that point are invalid:
+    /// they must be neither executed nor sent back.
     /// </summary>
     private static JsonArray WithoutAbandonedBlocks(JsonArray content)
     {
@@ -202,7 +202,7 @@ public sealed class ClaudeAssistant(string apiKey, IAssistantTools tools, HttpMe
 
 internal static class ApiError
 {
-    /// <summary>Достаёт error.message из ответа. Claude, OpenAI и Google присылают ошибки в таком виде.</summary>
+    /// <summary>Extracts error.message from a response. Claude, OpenAI and Google all send errors in this form.</summary>
     public static string Read(string body)
     {
         try
@@ -211,7 +211,7 @@ internal static class ApiError
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            return ""; // Вместо JSON пришла страница прокси.
+            return ""; // A proxy page came instead of JSON.
         }
     }
 }

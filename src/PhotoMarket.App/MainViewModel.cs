@@ -6,7 +6,7 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>Сендбокс, накопитель или телефон. У телефона нет пути к папке, поэтому <paramref name="Root"/> пуст.</summary>
+/// <summary>The sandbox, a drive or a phone. A phone has no folder path, so its <paramref name="Root"/> is empty.</summary>
 public sealed record MediaSource(string Title, string Root, bool IsSandbox = false, Phone? Phone = null);
 
 public sealed partial class MainViewModel : ObservableObject
@@ -33,7 +33,7 @@ public sealed partial class MainViewModel : ObservableObject
         Source = _sandboxSource;
     }
 
-    /// <summary>Просит окно выделить файлы, например только что сжатые.</summary>
+    /// <summary>Asks the window to select files, for example the ones just compressed.</summary>
     public event Action<IReadOnlyList<MediaItem>>? SelectRequested;
 
     [ObservableProperty]
@@ -58,7 +58,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial string BusyText { get; private set; } = "";
     [ObservableProperty] public partial double BusyPercent { get; private set; }
 
-    /// <summary>Операция идёт, но сколько осталось, неизвестно.</summary>
+    /// <summary>An operation is running, but how much is left is unknown.</summary>
     [ObservableProperty] public partial bool IsProgressUnknown { get; private set; }
 
     [ObservableProperty] public partial bool IsNoticeOpen { get; set; }
@@ -69,7 +69,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanImport => HasSelection && !IsBusy && !Source.IsSandbox;
     public bool IsDevice => !Source.IsSandbox;
 
-    /// <summary>Другие программы не умеют читать файлы прямо с телефона, сначала их надо скопировать.</summary>
+    /// <summary>Other programs cannot read files directly from a phone, they have to be copied first.</summary>
     public bool CanSend => HasSelection && Source.Phone is null;
     public bool CanCompress => CanSend && !IsBusy;
     public bool CanEdit => CanSend && _selection is [{ Kind: MediaKind.Photo }];
@@ -134,7 +134,7 @@ public sealed partial class MainViewModel : ObservableObject
                 UpdateCount();
             }
             _all.Sort((a, b) => b.ModifiedUtc.CompareTo(a.ModifiedUtc));
-            if (!HasSelection) // Пересортировка сбросила бы выбор, сделанный во время загрузки.
+            if (!HasSelection) // Sorting again would reset a selection made during loading.
                 Rebuild();
         }
         catch (OperationCanceledException) { }
@@ -160,7 +160,7 @@ public sealed partial class MainViewModel : ObservableObject
         return RunAsync("Импорт", async (progress, ct) => await ShowImportedAsync(await _sandbox.ImportAsync(items, progress, ct)));
     }
 
-    /// <summary>Импортирует файлы и папки. Всё, что не медиа, пропускается.</summary>
+    /// <summary>Imports files and folders. Anything that is not media is skipped.</summary>
     public Task ImportAsync(IReadOnlyList<string> paths) => RunAsync("Импорт", async (progress, ct) =>
     {
         var files = await Task.Run(() => paths.SelectMany(ExpandMedia).ToList(), ct);
@@ -223,7 +223,7 @@ public sealed partial class MainViewModel : ObservableObject
         _models.DownloadAsync(model, new Progress<double>(f =>
             progress.Report(new OperationProgress(0, 1, FileSize.Format(model.Size), f))), ct));
 
-    /// <summary>Обрабатывает выбранные фото. Видео и аудио из выбора пропускаются.</summary>
+    /// <summary>Processes the selected photos. Video and audio in the selection are skipped.</summary>
     public Task UseAiAsync(string title, IReadOnlyList<MediaItem> photos, AiRequest request) => RunAsync(title, async (progress, ct) =>
     {
         var results = await _ai.ProcessAsync(photos, request, progress, ct);
@@ -244,14 +244,14 @@ public sealed partial class MainViewModel : ObservableObject
         Notify("Изменённая копия сохранена в сендбокс.", InfoBarSeverity.Success);
     });
 
-    /// <summary>Добавляет в открытый сендбокс файлы, созданные другой программой. Выбор и прокрутка не сбиваются.</summary>
-    /// <returns>false, если список сейчас меняется и надо повторить позже.</returns>
+    /// <summary>Adds files created by another program to the open sandbox. The selection and scroll position are kept.</summary>
+    /// <returns>false if the list is changing right now and the call should be repeated later.</returns>
     public bool AddNewFiles(IReadOnlyList<MediaItem> files)
     {
         if (IsBusy || IsScanning)
             return false;
         if (!Source.IsSandbox)
-            return true; // Список прочитается заново при открытии сендбокса.
+            return true; // The list will be read again when the sandbox is opened.
         var known = _all.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files.Where(f => known.Add(f.Path)))
         {
@@ -272,7 +272,7 @@ public sealed partial class MainViewModel : ObservableObject
         IsNoticeOpen = true;
     }
 
-    /// <summary>Открывает сендбокс и выделяет в нём эти файлы.</summary>
+    /// <summary>Opens the sandbox and selects these files in it.</summary>
     public async Task ShowInSandboxAsync(IEnumerable<string?> paths)
     {
         var wanted = paths.OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -318,7 +318,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            // Ошибка в одном файле не должна закрывать программу вместе с остальной работой.
+            // An error in one file must not close the program along with the rest of the work.
             ErrorLog.Write(ex);
             Notify($"{title}: непредвиденная ошибка. Подробности в {ErrorLog.FilePath}", InfoBarSeverity.Error);
         }

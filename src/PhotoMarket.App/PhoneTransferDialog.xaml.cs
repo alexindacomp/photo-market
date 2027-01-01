@@ -14,7 +14,7 @@ public sealed partial class PhoneTransferDialog : ContentDialog
     private PhoneTransferServer? _server;
     private int _duplicates;
 
-    /// <param name="shared">Файлы, которые телефон сможет скачать. Пустой список: только приём.</param>
+    /// <param name="shared">Files the phone can download. An empty list means receiving only.</param>
     public PhoneTransferDialog(Sandbox sandbox, IReadOnlyList<MediaItem> shared)
     {
         _sandbox = sandbox;
@@ -32,7 +32,7 @@ public sealed partial class PhoneTransferDialog : ContentDialog
             ShowFailure("Компьютер не подключён к сети. Подключитесь к Wi-Fi и откройте это окно снова.");
     }
 
-    /// <summary>Показывает окно и возвращает пути принятых файлов.</summary>
+    /// <summary>Shows the window and returns the paths of the received files.</summary>
     public async Task<IReadOnlyList<string>> RunAsync()
     {
         await ShowAsync();

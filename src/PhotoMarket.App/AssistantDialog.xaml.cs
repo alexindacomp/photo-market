@@ -6,7 +6,7 @@ using Windows.System;
 
 namespace PhotoMarket.App;
 
-/// <summary>Разговор с Claude через API. Инструменты выполняет тот же сервер, что работает с Claude Desktop.</summary>
+/// <summary>A conversation with Claude through the API. The tools run in the same server that works with Claude Desktop.</summary>
 public sealed partial class AssistantDialog : ContentDialog
 {
     private readonly string _apiKey;
@@ -28,7 +28,7 @@ public sealed partial class AssistantDialog : ContentDialog
             : $"Напишите, что сделать с выбранными файлами ({selection.Count}).";
     }
 
-    /// <summary>Показывает окно. При закрытии останавливает незаконченную просьбу.</summary>
+    /// <summary>Shows the window. Closing it stops an unfinished request.</summary>
     public async Task RunAsync()
     {
         await ShowAsync();
@@ -91,7 +91,7 @@ public sealed partial class AssistantDialog : ContentDialog
         void Fail(string text)
         {
             Add(text, own: false);
-            Request.Text = request; // Чтобы не набирать просьбу заново.
+            Request.Text = request; // So that the request does not have to be typed again.
         }
     }
 

@@ -4,13 +4,13 @@ namespace PhotoMarket.Core;
 
 public enum AiTool { RemoveBackground, Upscale, Denoise }
 
-/// <param name="Scale">Во сколько раз увеличить: 2 или 4.</param>
-/// <param name="Strength">Сила шумоподавления, 1–100.</param>
+/// <param name="Scale">How many times to enlarge: 2 or 4.</param>
+/// <param name="Strength">Noise reduction strength, 1–100.</param>
 public sealed record AiRequest(AiTool Tool, int Scale = 2, int Strength = 70);
 
 public sealed record AiResult(MediaItem Source, string? Path = null, string? Error = null);
 
-/// <summary>AI-инструменты для фото. Всё считается на этом компьютере, в сеть ничего не уходит.</summary>
+/// <summary>AI tools for photos. Everything runs on this computer, nothing goes to the network.</summary>
 public sealed class PhotoAi(Sandbox sandbox, AiModelStore models)
 {
     private const int JpegQuality = 92;
@@ -28,11 +28,11 @@ public sealed class PhotoAi(Sandbox sandbox, AiModelStore models)
         new Uri("https://huggingface.co/jonathanst29/tinier-upscale-models/resolve/899dc1e4b22bbf1955c2f1739c085edc080cb366/realesr-general-x4v3.onnx"),
         4_866_396, "924ebad6532777303582d4ce7811849b88869231a3ae7093e0f21200249df8d5");
 
-    private readonly SemaphoreSlim _lock = new(1, 1); // Две модели сразу могут не поместиться в память.
+    private readonly SemaphoreSlim _lock = new(1, 1); // Two models at once may not fit in memory.
 
     public static AiModel ModelFor(AiTool tool) => tool == AiTool.RemoveBackground ? Background : Enhancer;
 
-    /// <summary>Обрабатывает фото по одному. Модель загружается один раз и выгружается в конце.</summary>
+    /// <summary>Processes photos one by one. The model is loaded once and unloaded at the end.</summary>
     public async Task<IReadOnlyList<AiResult>> ProcessAsync(
         IReadOnlyList<MediaItem> items, AiRequest request,
         IProgress<OperationProgress>? progress = null, CancellationToken ct = default)

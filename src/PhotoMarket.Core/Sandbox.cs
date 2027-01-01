@@ -7,12 +7,12 @@ public enum ImportStatus { Imported, Duplicate, Failed }
 
 public enum ResultKind { Compressed, Edited, BackgroundRemoved, Upscaled, Denoised, Described }
 
-/// <param name="Path">Файл в сендбоксе: новый или уже лежавший там дубль.</param>
+/// <param name="Path">A file in the sandbox: a new one or a duplicate that was already there.</param>
 public sealed record ImportResult(string Source, ImportStatus Status, string? Path = null, string? Error = null);
 
 public readonly record struct OperationProgress(int Done, int Total, string CurrentName, double Fraction);
 
-/// <summary>Общая папка для файлов со всех устройств. Источник истины: сами файлы, отдельного индекса нет.</summary>
+/// <summary>The shared folder for files from all devices. The files themselves are the source of truth, there is no separate index.</summary>
 public sealed class Sandbox
 {
     private const string TempFolder = ".tmp";
@@ -29,7 +29,7 @@ public sealed class Sandbox
         _temp = Path.Combine(Root, TempFolder);
         Directory.CreateDirectory(Root);
         Directory.CreateDirectory(_temp).Attributes |= FileAttributes.Hidden;
-        // С той же папкой может работать MCP-сервер, поэтому свежие временные файлы не трогаются.
+        // The MCP server may be working with the same folder, so recent temporary files are left alone.
         foreach (var leftover in Directory.EnumerateFiles(_temp).Where(f => DateTime.UtcNow - File.GetCreationTimeUtc(f) > LeftoverAge))
             TryDelete(leftover);
     }
@@ -50,7 +50,7 @@ public sealed class Sandbox
         IReadOnlyList<MediaItem> items, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
         ImportAsync([.. items.Select(i => (i.Path, i.PhoneFile is null ? null : i))], progress, ct);
 
-    /// <summary>Добавляет файл, уже принятый во временный путь. Временный файл убирает вызывающий.</summary>
+    /// <summary>Adds a file already received at a temporary path. The caller removes the temporary file.</summary>
     public async Task<ImportResult> AddReceivedAsync(
         string tempPath, string name, DateTime modifiedUtc, CancellationToken ct = default)
     {
@@ -71,7 +71,7 @@ public sealed class Sandbox
 
     public string NewTempPath() => Path.Combine(_temp, Guid.NewGuid().ToString("N"));
 
-    /// <summary>Переносит готовый результат обработки в сендбокс под свободным именем.</summary>
+    /// <summary>Moves a finished processing result into the sandbox under a free name.</summary>
     public string CommitResult(string tempPath, ResultKind kind, string sourceName, string extension, DateTime modifiedUtc)
     {
         var (folder, suffix) = kind switch
@@ -88,8 +88,8 @@ public sealed class Sandbox
         return MoveToFreeName(tempPath, Path.Combine(Root, folder), name);
     }
     /// <summary>
-    /// Удаляет временный файл. После остановки FFmpeg Windows держит его ещё несколько десятков миллисекунд,
-    /// поэтому есть повторы. Если не вышло и так, файл уберёт следующий запуск программы.
+    /// Deletes a temporary file. After FFmpeg is stopped, Windows holds the file for a few dozen milliseconds more,
+    /// so there are retries. If they fail too, the next start of the program will remove the file.
     /// </summary>
     public static async Task DeleteTempAsync(string path)
     {
@@ -180,7 +180,7 @@ public sealed class Sandbox
         }
     }
 
-    // Дубль возможен только среди файлов того же размера, поэтому хеш считается лишь для них.
+    // A duplicate is possible only among files of the same size, so the hash is calculated only for them.
     private Dictionary<long, List<string>> IndexBySize() =>
         MediaScanner.Enumerate(Root).GroupBy(i => i.Size, i => i.Path).ToDictionary(g => g.Key, g => g.ToList());
 
@@ -223,7 +223,7 @@ public sealed class Sandbox
                 }
                 catch (IOException) when (Path.Exists(target))
                 {
-                    // Имя занято, возможно, только что другим процессом.
+                    // The name is taken, perhaps just now by another process.
                     target = Path.Combine(folder, $"{stem} ({n}){extension}");
                 }
             }

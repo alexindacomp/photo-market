@@ -40,7 +40,7 @@ public sealed class UpdaterTests : TempFolderTest
         WriteDeviceFile("ffmpeg.exe", "mine");
         var updater = Updater(new FakeGitHub(Zip(("PhotoMarket.exe", "new"), ("ru-RU/text.mui", "new"), ("extra/added.dll", "new")), "v1.1.0"));
 
-        // Запущенную программу Windows держит открытой точно так же.
+        // Windows keeps a running program open in exactly the same way.
         using (new FileStream(Path.Combine(Device, "PhotoMarket.exe"), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
             await updater.InstallAsync((await updater.CheckAsync())!);
 
@@ -104,7 +104,7 @@ public sealed class UpdaterTests : TempFolderTest
     [Fact]
     public async Task File_is_downloaded_when_github_redirects_to_its_storage()
     {
-        // Настоящий HttpClient и два адреса: «GitHub» переадресует на «хранилище».
+        // A real HttpClient and two addresses: "GitHub" redirects to the "storage".
         using var storage = new HttpListener { Prefixes = { "http://127.0.0.1:48731/" } };
         using var github = new HttpListener { Prefixes = { "http://localhost:48732/" } };
         storage.Start();

@@ -2,14 +2,14 @@ using System.Runtime.InteropServices;
 
 namespace PhotoMarket.App;
 
-/// <summary>Сообщает о подключении и отключении устройств, перехватывая WM_DEVICECHANGE главного окна.</summary>
+/// <summary>Reports devices being connected and disconnected by intercepting WM_DEVICECHANGE of the main window.</summary>
 public sealed partial class DeviceChangeHook : IDisposable
 {
     private const uint WmDeviceChange = 0x0219;
     private const nuint SubclassId = 1;
 
     private readonly nint _window;
-    private readonly NativeMethods.SubclassProc _callback; // Поле не даёт сборщику мусора убрать делегат.
+    private readonly NativeMethods.SubclassProc _callback; // The field keeps the garbage collector from removing the delegate.
 
     public DeviceChangeHook(nint window, Action changed)
     {

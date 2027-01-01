@@ -2,7 +2,7 @@ namespace PhotoMarket.Core;
 
 public enum CropCorner { TopLeft, TopRight, BottomLeft, BottomRight }
 
-/// <summary>Кадр в долях от размера уже повёрнутого фото: от 0 до 1.</summary>
+/// <summary>A crop in fractions of the size of the already rotated photo: from 0 to 1.</summary>
 public readonly record struct CropRect(double X, double Y, double Width, double Height)
 {
     public const double MinSize = 0.05;
@@ -12,7 +12,7 @@ public readonly record struct CropRect(double X, double Y, double Width, double 
     public double Right => X + Width;
     public double Bottom => Y + Height;
 
-    /// <param name="aspect">Отношение ширины к высоте в долях, а не в пикселях.</param>
+    /// <param name="aspect">The ratio of width to height in fractions, not in pixels.</param>
     public static CropRect Largest(double aspect)
     {
         var (width, height) = aspect >= 1 ? (1.0, 1 / aspect) : (aspect, 1.0);
@@ -22,7 +22,7 @@ public readonly record struct CropRect(double X, double Y, double Width, double 
     public CropRect Move(double dx, double dy) =>
         this with { X = Math.Clamp(X + dx, 0, 1 - Width), Y = Math.Clamp(Y + dy, 0, 1 - Height) };
 
-    /// <summary>Тянет угол в точку (x, y). Противоположный угол остаётся на месте.</summary>
+    /// <summary>Drags a corner to the point (x, y). The opposite corner stays in place.</summary>
     public CropRect Resize(CropCorner corner, double x, double y, double? aspect)
     {
         var left = corner is CropCorner.TopLeft or CropCorner.BottomLeft;
@@ -42,17 +42,17 @@ public readonly record struct CropRect(double X, double Y, double Width, double 
     }
 }
 
-/// <param name="X">Центр надписи в долях ширины повёрнутого фото.</param>
-/// <param name="Y">Центр надписи в долях высоты.</param>
-/// <param name="Size">Высота шрифта в долях короткой стороны.</param>
-/// <param name="Color">Цвет ARGB.</param>
+/// <param name="X">The center of the label in fractions of the rotated photo's width.</param>
+/// <param name="Y">The center of the label in fractions of the height.</param>
+/// <param name="Size">The font height in fractions of the short side.</param>
+/// <param name="Color">ARGB color.</param>
 public sealed record PhotoCaption(string Text, double X, double Y, double Size, uint Color);
 
-/// <summary>Набор правок. Исходное фото не меняется, правки применяются при сохранении копии.</summary>
-/// <remarks>Ползунки от −100 до 100, ноль ничего не меняет.</remarks>
+/// <summary>A set of edits. The source photo does not change, the edits are applied when a copy is saved.</summary>
+/// <remarks>Sliders go from −100 to 100, zero changes nothing.</remarks>
 public sealed record PhotoEdit
 {
-    /// <summary>Повороты на 90° по часовой стрелке. Отражение применяется после них.</summary>
+    /// <summary>Clockwise rotations by 90°. The flip is applied after them.</summary>
     public int QuarterTurns { get; init; }
     public bool Mirrored { get; init; }
     public CropRect Crop { get; init; } = CropRect.Full;
@@ -66,7 +66,7 @@ public sealed record PhotoEdit
 
     public PhotoEdit RotateRight() => this with
     {
-        // Поворот отражённого фото вправо равен повороту исходного влево.
+        // Rotating a flipped photo to the right equals rotating the source to the left.
         QuarterTurns = (QuarterTurns + (Mirrored ? 3 : 1)) % 4,
         Crop = new CropRect(1 - Crop.Bottom, Crop.X, Crop.Height, Crop.Width),
         Caption = Caption is { } c ? c with { X = 1 - c.Y, Y = c.X } : null,

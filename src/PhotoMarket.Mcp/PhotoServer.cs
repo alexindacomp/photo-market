@@ -53,7 +53,7 @@ public static class PhotoServer
     }
 }
 
-// Сборка Native AOT не умеет разбирать параметры через отражение, поэтому их типы перечислены здесь.
+// A Native AOT build cannot parse parameters through reflection, so their types are listed here.
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]

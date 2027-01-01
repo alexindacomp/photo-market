@@ -248,7 +248,7 @@ public sealed class PhotoCompressionTests : TempFolderTest
     [Fact]
     public async Task Exif_rotation_is_applied_to_pixels()
     {
-        // Левая половина красная. После поворота на 90° по часовой стрелке красным должен стать верх.
+        // The left half is red. After a 90° clockwise rotation the top must become red.
         var source = await WriteImageAsync("rotated.jpg", 1200, 800, orientation: 6, splitColors: true);
 
         var result = await CompressAsync(source, new CompressionOptions(90, 600));

@@ -8,11 +8,11 @@ namespace PhotoMarket.Core;
 
 public sealed record Phone(string Id, string Name, StorageFolder Root);
 
-/// <summary>Следит за телефонами и камерами, которые подключены по USB и отдают файлы через MTP или PTP.</summary>
+/// <summary>Watches phones and cameras that are connected over USB and give out files through MTP or PTP.</summary>
 public sealed class PhoneMonitor : IDisposable
 {
     private readonly DeviceWatcher _watcher = DeviceInformation.CreateWatcher(StorageDevice.GetDeviceSelector());
-    private readonly Dictionary<string, string> _connected = []; // Id и имя, в том числе ещё не открывшихся устройств.
+    private readonly Dictionary<string, string> _connected = []; // Id and name, including devices that have not opened yet.
     private readonly Dictionary<string, Phone> _phones = [];
     private readonly Lock _lock = new();
 
@@ -38,12 +38,12 @@ public sealed class PhoneMonitor : IDisposable
         };
     }
 
-    /// <summary>Вызывается в фоновом потоке.</summary>
+    /// <summary>Raised on a background thread.</summary>
     public event Action<IReadOnlyList<Phone>>? Changed;
 
     public void Start() => _watcher.Start();
 
-    /// <summary>Ещё раз пробует открыть устройства: телефон доступен только после разблокировки.</summary>
+    /// <summary>Tries to open the devices again: a phone is accessible only after it is unlocked.</summary>
     public void Refresh()
     {
         List<KeyValuePair<string, string>> pending;
@@ -72,7 +72,7 @@ public sealed class PhoneMonitor : IDisposable
         try
         {
             var root = StorageDevice.FromId(id);
-            // Флешки и карты тоже попадают в этот список, но у них есть буква диска, их показывает DriveMonitor.
+            // Flash drives and cards also get into this list, but they have a drive letter and DriveMonitor shows them.
             return root.Path.Length > 0 ? null : new Phone(id, name.Length > 0 ? name : root.DisplayName, root);
         }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or ArgumentException)
@@ -95,7 +95,7 @@ public static class PhoneScanner
     private const int BatchSize = 32;
     private static readonly string[] SkippedFolders = ["Android/data", "Android/obb"];
 
-    /// <summary>Обходит память телефона. Папка камеры DCIM идёт первой, чтобы свежие снимки появились сразу.</summary>
+    /// <summary>Scans the phone's storage. The DCIM camera folder goes first, so that recent pictures appear at once.</summary>
     public static async IAsyncEnumerable<IReadOnlyList<MediaItem>> ScanAsync(
         StorageFolder root, [EnumeratorCancellation] CancellationToken ct = default)
     {
@@ -139,7 +139,7 @@ public static class PhoneScanner
         {
             if (isRoot)
                 throw new IOException("Телефон не отвечает. Разблокируйте его и разрешите доступ к файлам.", ex);
-            return ([], []); // Закрытая системная папка не мешает показать остальное.
+            return ([], []); // A closed system folder does not prevent showing the rest.
         }
     }
 
@@ -148,7 +148,7 @@ public static class PhoneScanner
         try
         {
             var properties = await file.GetBasicPropertiesAsync();
-            // Часть телефонов не сообщает дату изменения, тогда Windows возвращает 1601 год.
+            // Some phones do not report the modification date, and Windows then returns the year 1601.
             var date = properties.DateModified.Year > 1980 ? properties.DateModified
                 : file.DateCreated.Year > 1980 ? file.DateCreated : DateTimeOffset.Now;
             return new MediaItem($"{folder}/{file.Name}", file.Name, MediaTypes.KindOf(file.Name)!.Value,

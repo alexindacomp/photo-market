@@ -3,7 +3,7 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>Замечает файлы, которые добавили в сендбокс не из окна программы: Claude, ChatGPT или проводник.</summary>
+/// <summary>Notices files added to the sandbox from outside the program's window: by Claude, ChatGPT or File Explorer.</summary>
 public sealed class SandboxWatcher : IDisposable
 {
     private readonly FileSystemWatcher _watcher;
@@ -12,7 +12,7 @@ public sealed class SandboxWatcher : IDisposable
     private readonly Func<IReadOnlyList<MediaItem>, bool> _added;
     private readonly string _serviceFolder;
 
-    /// <param name="added">Показывает новые файлы. Возвращает false, если сейчас не может и надо повторить позже.</param>
+    /// <param name="added">Shows the new files. Returns false if it cannot do so now and should be called again later.</param>
     public SandboxWatcher(string root, DispatcherQueue dispatcher, Func<IReadOnlyList<MediaItem>, bool> added)
     {
         _added = added;
@@ -52,7 +52,7 @@ public sealed class SandboxWatcher : IDisposable
             _timer.Start();
     }
 
-    /// <summary>Проводник держит файл открытым, пока копирует.</summary>
+    /// <summary>File Explorer keeps a file open while copying it.</summary>
     private static bool IsComplete(string path)
     {
         try

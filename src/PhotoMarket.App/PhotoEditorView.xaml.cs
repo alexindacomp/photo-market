@@ -21,7 +21,7 @@ public sealed partial class PhotoEditorView : UserControl
 
     private enum Drag { None, Frame, Caption, Corner }
 
-    // В том же порядке, что и пункты списков в разметке. Ноль означает пропорции самого фото.
+    // In the same order as the list items in the markup. Zero means the proportions of the photo itself.
     private static readonly double?[] Ratios = [null, 0, 1, 4.0 / 5, 9.0 / 16, 16.0 / 9, 4.0 / 3];
     private static readonly uint[] Colors = [0xFFFFFFFF, 0xFF000000, 0xFFFFD60A, 0xFFE5322D];
 
@@ -54,7 +54,7 @@ public sealed partial class PhotoEditorView : UserControl
         Render();
     }
 
-    /// <summary>Редактор закончил работу. Путь сохранённой копии или null, если правки отменены.</summary>
+    /// <summary>The editor has finished. The path of the saved copy, or null if the edits were cancelled.</summary>
     public event Action<string?>? Finished;
 
     public static async Task<PhotoEditorView> OpenAsync(Sandbox sandbox, MediaItem item) =>
@@ -62,12 +62,12 @@ public sealed partial class PhotoEditorView : UserControl
 
     private double PhotoAspect => _edit.SwapsSides ? (double)_source.Height / _source.Width : (double)_source.Width / _source.Height;
 
-    /// <summary>Выбранные пропорции в долях фото: для кадра важны доли, а не пиксели.</summary>
+    /// <summary>The selected aspect ratio in fractions of the photo: the crop works in fractions, not pixels.</summary>
     private double? CropAspect => Ratios[Math.Max(0, Ratio.SelectedIndex)] is { } ratio
         ? (ratio == 0 ? 1 : ratio / PhotoAspect)
         : null;
 
-    /// <summary>Пересчитывает картинку в фоне. Пока ползунок тянут, промежуточные значения пропускаются.</summary>
+    /// <summary>Recalculates the image in the background. Intermediate values are skipped while a slider is dragged.</summary>
     private async void Render()
     {
         _dirty = true;
@@ -264,7 +264,7 @@ public sealed partial class PhotoEditorView : UserControl
     private void Turn(PhotoEdit edit)
     {
         _edit = edit;
-        // Выбранные пропорции относятся к результату, поэтому после поворота кадр строится заново.
+        // The selected aspect ratio applies to the result, so the crop is rebuilt after a rotation.
         if (CropAspect is { } aspect)
             _edit = _edit with { Crop = CropRect.Largest(aspect) };
         Arrange();

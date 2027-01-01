@@ -9,10 +9,10 @@ using System.Text.Json.Nodes;
 
 namespace PhotoMarket.Core;
 
-/// <summary>OAuth-клиент типа «Приложение для ПК», который пользователь создаёт в Google Cloud.</summary>
+/// <summary>An OAuth client of the Desktop app type that the user creates in Google Cloud.</summary>
 public sealed record GoogleClient(string Id, string Secret)
 {
-    /// <summary>Читает файл client_secret_….json, скачанный из Google Cloud.</summary>
+    /// <summary>Reads the client_secret_….json file downloaded from Google Cloud.</summary>
     public static GoogleClient Parse(string json)
     {
         try
@@ -29,10 +29,10 @@ public sealed record GoogleClient(string Id, string Secret)
     }
 }
 
-/// <summary>Отправляет письма через Gmail API. Просит у Google только право отправлять: читать почту программа не может.</summary>
+/// <summary>Sends mail through the Gmail API. Asks Google only for permission to send: the program cannot read mail.</summary>
 public sealed class Gmail(ISecrets secrets, HttpMessageHandler? handler = null) : IDisposable
 {
-    /// <summary>Предел Gmail для вложений.</summary>
+    /// <summary>Gmail's limit for attachments.</summary>
     public const long MaxAttachments = 25 * 1024 * 1024;
 
     private const string SendScope = "https://www.googleapis.com/auth/gmail.send";
@@ -42,10 +42,10 @@ public sealed class Gmail(ISecrets secrets, HttpMessageHandler? handler = null) 
     private readonly HttpClient _http = new(handler ?? new SocketsHttpHandler()) { Timeout = TimeSpan.FromMinutes(10) };
     private (string Token, DateTime ExpiresUtc)? _access;
 
-    /// <summary>Адрес подключённой почты или null.</summary>
+    /// <summary>The address of the connected mailbox, or null.</summary>
     public string? Address => secrets[Secret.GmailToken] is null ? null : secrets[Secret.GmailAddress] ?? "Gmail";
 
-    /// <summary>Открывает вход Google в браузере и ждёт ответа на локальном адресе.</summary>
+    /// <summary>Opens the Google sign-in in the browser and waits for the answer at a local address.</summary>
     public async Task SignInAsync(GoogleClient client, Action<Uri> openBrowser, CancellationToken ct = default)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -88,8 +88,8 @@ public sealed class Gmail(ISecrets secrets, HttpMessageHandler? handler = null) 
         Remember(token);
     }
 
-    /// <summary>Забывает почту на этом компьютере и отзывает доступ в Google.</summary>
-    /// <returns>false, если Google не ответил и доступ надо отозвать в аккаунте вручную.</returns>
+    /// <summary>Forgets the mailbox on this computer and revokes access at Google.</summary>
+    /// <returns>false if Google did not answer and access has to be revoked manually in the account.</returns>
     public async Task<bool> SignOutAsync(CancellationToken ct = default)
     {
         var token = secrets[Secret.GmailToken];
@@ -109,8 +109,8 @@ public sealed class Gmail(ISecrets secrets, HttpMessageHandler? handler = null) 
         }
     }
 
-    /// <summary>Отправляет письмо. Повторов нет, чтобы адресат не получил его дважды.</summary>
-    /// <param name="progress">Доля от 0 до 1.</param>
+    /// <summary>Sends a message. There are no retries, so that the recipient does not get it twice.</summary>
+    /// <param name="progress">A fraction from 0 to 1.</param>
     public async Task SendAsync(MailDraft draft, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         if (draft.Files.Sum(f => f.Size) > MaxAttachments)
@@ -188,7 +188,7 @@ public sealed class Gmail(ISecrets secrets, HttpMessageHandler? handler = null) 
         }
     }
 
-    /// <summary>Ждёт, пока браузер вернётся с кодом. Запросы с чужим state и за значком сайта пропускаются.</summary>
+    /// <summary>Waits for the browser to come back with a code. Requests with a foreign state or for the site icon are skipped.</summary>
     private static async Task<string> WaitForCodeAsync(TcpListener listener, string state, CancellationToken ct)
     {
         while (true)
@@ -197,7 +197,7 @@ public sealed class Gmail(ISecrets secrets, HttpMessageHandler? handler = null) 
             await using var stream = client.GetStream();
             string? line;
             using var patience = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            patience.CancelAfter(TimeSpan.FromSeconds(5)); // Браузер может открыть соединение про запас и молчать.
+            patience.CancelAfter(TimeSpan.FromSeconds(5)); // The browser may open a spare connection and stay silent.
             try
             {
                 line = await new StreamReader(stream, Encoding.ASCII, leaveOpen: true).ReadLineAsync(patience.Token);
@@ -230,7 +230,7 @@ public sealed class Gmail(ISecrets secrets, HttpMessageHandler? handler = null) 
         }
         catch (IOException)
         {
-            // Вкладку закрыли. Код уже получен, страница с ответом не обязательна.
+            // The tab was closed. The code is already received, the answer page is optional.
         }
     }
 
@@ -239,7 +239,7 @@ public sealed class Gmail(ISecrets secrets, HttpMessageHandler? handler = null) 
             .Select(p => p.Split('=', 2)).Where(p => p.Length == 2)
             .GroupBy(p => p[0]).ToDictionary(g => g.Key, g => WebUtility.UrlDecode(g.First()[1]));
 
-    /// <summary>Подпись не проверяется: токен получен напрямую от Google по HTTPS.</summary>
+    /// <summary>The signature is not checked: the token came directly from Google over HTTPS.</summary>
     private static string? EmailFrom(string? idToken)
     {
         try

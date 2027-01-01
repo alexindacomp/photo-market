@@ -7,10 +7,10 @@ internal static class VerifiedDownload
     private const int BufferSize = 256 * 1024;
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
 
-    /// <summary>Скачивает файл и сверяет размер и хеш: файл с другим содержимым на месте <paramref name="target"/> не появится.</summary>
-    /// <param name="progress">Доля от 0 до 1.</param>
-    /// <exception cref="InvalidDataException">Содержимое не совпало с ожидаемым.</exception>
-    /// <exception cref="TimeoutException">Сервер перестал отвечать.</exception>
+    /// <summary>Downloads a file and checks its size and hash: a file with different content never appears at <paramref name="target"/>.</summary>
+    /// <param name="progress">A fraction from 0 to 1.</param>
+    /// <exception cref="InvalidDataException">The content does not match what was expected.</exception>
+    /// <exception cref="TimeoutException">The server stopped responding.</exception>
     public static async Task SaveAsync(HttpMessageHandler? handler, HttpRequestMessage request, string target,
         long size, string sha256, IProgress<double>? progress, CancellationToken ct)
     {

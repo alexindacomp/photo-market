@@ -1,18 +1,18 @@
 namespace PhotoMarket.Core;
 
-/// <summary>Готовит пиксели для моделей и собирает из их ответов фото.</summary>
+/// <summary>Prepares pixels for the models and assembles a photo from their output.</summary>
 internal static class AiPixels
 {
     public const int TileSide = 512;
     public const int ModelScale = 4;
-    private const int Overlap = 32; // Запас по краям фрагмента, чтобы не было видно стыков.
+    private const int Overlap = 32; // A margin around each tile that hides the seams.
     private const int Inner = TileSide - 2 * Overlap;
 
     /// <summary>
-    /// Пропускает фото через модель, которая увеличивает фрагмент 512×512 вчетверо.
-    /// Меньший <paramref name="scale"/> получается усреднением, при 1 остаётся только очистка от шума.
+    /// Runs a photo through a model that enlarges a 512×512 tile four times.
+    /// A smaller <paramref name="scale"/> is produced by averaging; at 1 only the noise reduction remains.
     /// </summary>
-    /// <param name="strength">Доля результата модели, остальное берётся из исходника. Действует при scale = 1.</param>
+    /// <param name="strength">The share of the model's result, the rest comes from the source. Applies when scale = 1.</param>
     public static PixelImage Enhance(
         PixelImage source, int scale, double strength, Func<float[], float[]> model, Action<double> report, CancellationToken ct)
     {
@@ -59,7 +59,7 @@ internal static class AiPixels
         return new PixelImage(width, height, result);
     }
 
-    /// <summary>Вход модели удаления фона: RGB в заданном размере с нормализацией ImageNet.</summary>
+    /// <summary>Input of the background removal model: RGB at the given size with ImageNet normalization.</summary>
     public static float[] ToNormalized(PixelImage source, int side)
     {
         ReadOnlySpan<float> mean = [0.485f, 0.456f, 0.406f], deviation = [0.229f, 0.224f, 0.225f];
@@ -73,8 +73,8 @@ internal static class AiPixels
         return result;
     }
 
-    /// <summary>Оставляет видимым только объект.</summary>
-    /// <param name="logits">Ответ модели до сигмоиды, квадрат со стороной <paramref name="side"/>.</param>
+    /// <summary>Leaves only the subject visible.</summary>
+    /// <param name="logits">Model output before the sigmoid, a square with side <paramref name="side"/>.</param>
     public static PixelImage CutOut(PixelImage source, float[] logits, int side)
     {
         var mask = new float[side * side];
@@ -90,7 +90,7 @@ internal static class AiPixels
         return source with { Pixels = result };
     }
 
-    /// <summary>Меняет размер с треугольным фильтром: при уменьшении он усредняет, при увеличении сглаживает.</summary>
+    /// <summary>Resizes with a triangle filter: it averages when shrinking and smooths when enlarging.</summary>
     public static float[] Resize(float[] source, int width, int height, int newWidth, int newHeight)
     {
         var horizontal = Weights(width, newWidth);

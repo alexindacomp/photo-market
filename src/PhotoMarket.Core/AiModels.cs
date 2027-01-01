@@ -1,9 +1,9 @@
 namespace PhotoMarket.Core;
 
-/// <param name="Url">Адрес с номером версии в пути, поэтому файл по нему не меняется.</param>
+/// <param name="Url">An address with the revision in its path, so the file behind it never changes.</param>
 public sealed record AiModel(string FileName, Uri Url, long Size, string Sha256);
 
-/// <summary>Хранит модели на диске. В саму программу они не входят: скачиваются по кнопке, когда понадобятся.</summary>
+/// <summary>Keeps models on disk. They are not part of the program: they are downloaded on request when needed.</summary>
 public sealed class AiModelStore(string folder, HttpMessageHandler? handler = null)
 {
     public static string DefaultFolder =>
@@ -14,8 +14,8 @@ public sealed class AiModelStore(string folder, HttpMessageHandler? handler = nu
 
     public bool IsInstalled(AiModel model) => new FileInfo(PathOf(model)) is { Exists: true } file && file.Length == model.Size;
 
-    /// <summary>Скачивает модель и сверяет хеш: файл с другим содержимым не сохраняется.</summary>
-    /// <param name="progress">Доля от 0 до 1.</param>
+    /// <summary>Downloads a model and checks its hash: a file with different content is not saved.</summary>
+    /// <param name="progress">A fraction from 0 to 1.</param>
     public async Task DownloadAsync(AiModel model, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         try

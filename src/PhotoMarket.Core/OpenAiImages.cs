@@ -4,17 +4,17 @@ using System.Text.Json.Nodes;
 
 namespace PhotoMarket.Core;
 
-/// <summary>Меняет фото по текстовому описанию через OpenAI API. Копия фото без координат уходит в OpenAI.</summary>
+/// <summary>Changes a photo from a text description through the OpenAI API. A copy of the photo without coordinates goes to OpenAI.</summary>
 public sealed class OpenAiImages(Sandbox sandbox, HttpMessageHandler? handler = null)
 {
     private const string Model = "gpt-image-2.6-flare";
     private const int MaxSentSide = 2048;
-    private const int SizeStep = 16; // Стороны результата должны делиться на 16.
+    private const int SizeStep = 16; // The sides of the result must be divisible by 16.
     private const double MinPixels = 655_360, MaxPixels = 2560 * 1440;
     private const int JpegQuality = 92;
     private static readonly Uri Endpoint = new("https://api.openai.com/v1/images/edits");
 
-    /// <returns>Путь к новому файлу в сендбоксе.</returns>
+    /// <returns>The path to the new file in the sandbox.</returns>
     public async Task<string> EditAsync(string apiKey, MediaItem item, string prompt, CancellationToken ct = default)
     {
         string sent = sandbox.NewTempPath(), received = sandbox.NewTempPath(), ready = sandbox.NewTempPath();
@@ -32,13 +32,13 @@ public sealed class OpenAiImages(Sandbox sandbox, HttpMessageHandler? handler = 
         }
     }
 
-    /// <summary>Размер результата с пропорциями исходника. Слишком вытянутым фото размер выбирает сама модель.</summary>
+    /// <summary>The size of the result with the proportions of the source. For very elongated photos the model chooses the size.</summary>
     internal static string SizeFor(int width, int height)
     {
         if (Math.Max(width, height) > 3 * Math.Min(width, height))
             return "auto";
         var pixels = (double)width * height;
-        var scale = Math.Sqrt(Math.Clamp(pixels, MinPixels * 1.1, MaxPixels * 0.95) / pixels); // Запас на округление сторон.
+        var scale = Math.Sqrt(Math.Clamp(pixels, MinPixels * 1.1, MaxPixels * 0.95) / pixels); // A margin for rounding the sides.
         return $"{Round(width * scale)}x{Round(height * scale)}";
 
         static int Round(double side) => (int)Math.Round(side / SizeStep) * SizeStep;
@@ -55,13 +55,13 @@ public sealed class OpenAiImages(Sandbox sandbox, HttpMessageHandler? handler = 
             { new StringContent(prompt), "prompt" },
             { new StringContent(size), "size" },
             { new StringContent("png"), "output_format" },
-            { image, "image[]", png ? "photo.png" : "photo.jpg" }, // Настоящее имя файла OpenAI знать незачем.
+            { image, "image[]", png ? "photo.png" : "photo.jpg" }, // OpenAI does not need to know the real file name.
         };
         using var message = new HttpRequestMessage(HttpMethod.Post, Endpoint) { Content = form };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         try
         {
-            // Повторов нет: каждая попытка может быть платной.
+            // No retries: every attempt may be paid.
             using var response = await http.SendAsync(message, ct);
             var body = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode)

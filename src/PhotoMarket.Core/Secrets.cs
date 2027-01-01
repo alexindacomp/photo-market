@@ -3,18 +3,18 @@ using Windows.Security.Credentials;
 
 namespace PhotoMarket.Core;
 
-/// <summary>Ошибка внешнего сервиса с текстом, который можно показать пользователю.</summary>
+/// <summary>An error of an external service with text that can be shown to the user.</summary>
 public sealed class ServiceException(string message, Exception? inner = null) : Exception(message, inner);
 
 public enum Secret { ClaudeKey, OpenAiKey, GoogleClientId, GoogleClientSecret, GmailToken, GmailAddress }
 
-/// <summary>Ключи и токены. Чтение отсутствующего значения возвращает null, запись null удаляет его.</summary>
+/// <summary>Keys and tokens. Reading a missing value returns null, writing null deletes it.</summary>
 public interface ISecrets
 {
     string? this[Secret secret] { get; set; }
 }
 
-/// <summary>Хранит ключи в диспетчере учётных данных Windows: они зашифрованы и не попадают в файлы программы.</summary>
+/// <summary>Keeps keys in Windows Credential Manager: they are encrypted and do not get into the program's files.</summary>
 public sealed class WindowsSecrets : ISecrets
 {
     private const string Resource = "PhotoMarket";
@@ -24,7 +24,7 @@ public sealed class WindowsSecrets : ISecrets
 
     public WindowsSecrets()
     {
-        // Версия 1.0.0 хранила здесь токен GitHub для обновлений. Больше он не нужен.
+        // Version 1.0.0 kept a GitHub token for updates here. It is no longer needed.
         if (Find("GitHubToken") is { } unused)
             _vault.Remove(unused);
     }

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace PhotoMarket.Core;
 
-/// <summary>Страница, которую телефон открывает по QR-коду. Всё внутри одного ответа, интернет не нужен.</summary>
+/// <summary>The page a phone opens from the QR code. Everything is inside one response, no internet is needed.</summary>
 internal static class PhonePage
 {
     public static string Render(IReadOnlyList<MediaItem> shared)

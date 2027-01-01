@@ -7,14 +7,14 @@ using PhotoMarket.Core;
 namespace PhotoMarket.Mcp;
 
 /// <summary>
-/// Инструменты для Claude и ChatGPT. Доступны только сендбокс и подключённые накопители: модель могут обмануть
-/// текстом внутри файла или страницы, и остальной диск ей открывать нельзя.
+/// Tools for Claude and ChatGPT. Only the sandbox and connected drives are available: a model can be tricked
+/// by text inside a file or page, so the rest of the disk must not be open to it.
 /// </summary>
-/// <param name="drives">Список внешних накопителей на момент вызова.</param>
+/// <param name="drives">The list of external drives at the time of the call.</param>
 public sealed class PhotoTools(Sandbox sandbox, Ffmpeg ffmpeg, PhotoAi ai, Func<IReadOnlyList<ExternalDrive>> drives)
 {
     private const int MaxListed = 200;
-    private const int MaxImageBytes = 700_000; // Claude Desktop не принимает ответы больше мегабайта, а base64 добавляет треть.
+    private const int MaxImageBytes = 700_000; // Claude Desktop does not accept answers larger than a megabyte, and base64 adds a third.
     private const string PathsHelp = "Пути из list_files";
 
     private readonly MediaCompressor _compressor = new(sandbox, ffmpeg);
@@ -203,7 +203,7 @@ public sealed class PhotoTools(Sandbox sandbox, Ffmpeg ffmpeg, PhotoAi ai, Func<
     private MediaItem Open(string path) =>
         MediaItem.FromPath(Allowed(path)) ?? throw new McpException($"Файла нет, или это не фото, видео или аудио: {path}");
 
-    /// <summary>Проверяет путь до обращения к диску: иначе чужой сетевой адрес успел бы получить запрос.</summary>
+    /// <summary>Checks a path before touching the disk: otherwise a foreign network address would already get a request.</summary>
     private string Allowed(string path)
     {
         string full;

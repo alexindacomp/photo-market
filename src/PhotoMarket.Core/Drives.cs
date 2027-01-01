@@ -18,8 +18,8 @@ public sealed record ExternalDrive(string Root, string Label, DriveKind Kind, lo
 }
 
 /// <summary>
-/// Следит за внешними накопителями. Окно вызывает <see cref="RefreshAsync"/> по WM_DEVICECHANGE,
-/// а редкий опрос подстраховывает карт-ридеры, которые не сообщают о смене карты.
+/// Watches external drives. The window calls <see cref="RefreshAsync"/> on WM_DEVICECHANGE,
+/// and infrequent polling covers card readers that do not report a card change.
 /// </summary>
 public sealed class DriveMonitor(Func<IReadOnlyList<ExternalDrive>> probe) : IDisposable
 {
@@ -30,7 +30,7 @@ public sealed class DriveMonitor(Func<IReadOnlyList<ExternalDrive>> probe) : IDi
 
     public DriveMonitor() : this(ExternalDrives.GetAll) { }
 
-    /// <summary>Вызывается в фоновом потоке и только когда список действительно изменился.</summary>
+    /// <summary>Raised on a background thread and only when the list has really changed.</summary>
     public event Action<IReadOnlyList<ExternalDrive>>? Changed;
 
     public IReadOnlyList<ExternalDrive> Current { get; private set; } = [];
@@ -81,7 +81,7 @@ public static partial class ExternalDrives
         {
             try
             {
-                // USB-диски и SSD Windows считает Fixed, поэтому решает тип шины, а не DriveType.
+                // Windows treats USB disks and SSDs as Fixed, so the bus type decides, not DriveType.
                 if (drive.DriveType is not (DriveType.Removable or DriveType.Fixed) || !drive.IsReady)
                     continue;
                 DriveKind? kind = GetBusType(drive.Name) switch
@@ -95,7 +95,7 @@ public static partial class ExternalDrives
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Накопитель извлекли во время опроса.
+                // The drive was removed during polling.
             }
         }
         return result;
@@ -103,7 +103,7 @@ public static partial class ExternalDrives
 
     private static int? GetBusType(string root)
     {
-        // Нулевой доступ позволяет спросить свойства диска без прав администратора.
+        // Zero access allows asking for disk properties without administrator rights.
         using var handle = CreateFile($@"\\.\{root[0]}:", 0, 3, 0, 3, 0, 0);
         if (handle.IsInvalid)
             return null;

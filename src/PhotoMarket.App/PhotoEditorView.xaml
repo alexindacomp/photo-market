@@ -17,7 +17,7 @@
 
         <TextBlock x:Name="FileName" Grid.ColumnSpan="2" Style="{ThemeResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
 
-        <!-- Невидимая надпись в размере полного фото: из неё получается картинка при сохранении. -->
+        <!-- Invisible text label at the size of the full photo: it is turned into an image when saving. -->
         <Canvas Grid.Row="1" IsHitTestVisible="False" Opacity="0">
             <TextBlock x:Name="CaptionSource" AutomationProperties.AccessibilityView="Raw" FontFamily="Segoe UI" FontWeight="SemiBold" TextAlignment="Center" />
         </Canvas>

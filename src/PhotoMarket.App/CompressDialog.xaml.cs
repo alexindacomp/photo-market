@@ -6,7 +6,7 @@ namespace PhotoMarket.App;
 
 public sealed partial class CompressDialog : ContentDialog
 {
-    // В том же порядке, что и пункты списка в разметке.
+    // In the same order as the list items in the markup.
     private static readonly int?[] MaxSides = [null, 2560, 1920, 1280];
 
     public CompressDialog(IReadOnlyList<MediaItem> items)

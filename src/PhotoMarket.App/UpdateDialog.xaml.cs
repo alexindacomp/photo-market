@@ -4,7 +4,7 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>Показывает, что нового, и ставит обновление.</summary>
+/// <summary>Shows what is new and installs the update.</summary>
 public sealed partial class UpdateDialog : ContentDialog
 {
     private readonly Updater _updater;
@@ -14,8 +14,8 @@ public sealed partial class UpdateDialog : ContentDialog
     private bool _installed;
     private Task _work = Task.CompletedTask;
 
-    /// <param name="update">Уже найденная версия или null, тогда окно проверит само.</param>
-    /// <param name="isBusy">Идёт ли в программе работа, которую перезапуск прервёт.</param>
+    /// <param name="update">A version already found, or null to let the window check by itself.</param>
+    /// <param name="isBusy">Whether the program is doing work that a restart would interrupt.</param>
     public UpdateDialog(Updater updater, AppUpdate? update, Func<bool> isBusy)
     {
         _updater = updater;
@@ -25,10 +25,10 @@ public sealed partial class UpdateDialog : ContentDialog
         Installed.Text = $"Установлена версия {AppVersion.Text}";
     }
 
-    /// <summary>Найденная версия, чтобы окно программы показало её и после закрытия.</summary>
+    /// <summary>The version found, so that the main window can show it after this one is closed.</summary>
     public AppUpdate? Update => _update;
 
-    /// <returns>true, если обновление установлено и программу пора перезапустить.</returns>
+    /// <returns>true if the update is installed and the program has to be restarted.</returns>
     public async Task<bool> RunAsync()
     {
         if (_update is null)
@@ -67,7 +67,7 @@ public sealed partial class UpdateDialog : ContentDialog
 
     private void OnPrimary(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        args.Cancel = true; // Окно закроется, когда обновление встанет.
+        args.Cancel = true; // The window will close when the update is installed.
         if (_update is not { } update || !_work.IsCompleted)
             return;
         if (_isBusy())

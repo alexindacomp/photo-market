@@ -19,7 +19,7 @@ public sealed partial class BluetoothDialog : ContentDialog
         _obex.Progress += (name, fraction) => DispatcherQueue.TryEnqueue(() => OnProgress(name, fraction));
     }
 
-    /// <summary>Показывает окно и возвращает пути принятых файлов.</summary>
+    /// <summary>Shows the window and returns the paths of the received files.</summary>
     public async Task<IReadOnlyList<string>> RunAsync()
     {
         Status.Text = "Включаю приём…";

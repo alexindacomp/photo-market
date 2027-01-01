@@ -37,7 +37,7 @@ public sealed class ClaudeAssistantTests : TempFolderTest
         Assert.Contains(Photo.Path, (string)first["messages"]![0]!["content"]![0]!["text"]!);
         Assert.Equal("object", (string)first["tools"]![0]!["input_schema"]!["type"]!);
         var second = JsonNode.Parse(web.Requests[1].Body)!["messages"]!.AsArray();
-        Assert.Equal(first["messages"]![0]!.ToJsonString(), second[0]!.ToJsonString()); // История не переписывается.
+        Assert.Equal(first["messages"]![0]!.ToJsonString(), second[0]!.ToJsonString()); // The history is not rewritten.
         Assert.Equal(["thinking", "tool_use"], second[1]!["content"]!.AsArray().Select(b => (string)b!["type"]!));
         Assert.Equal("t1", (string)second[2]!["content"]![0]!["tool_use_id"]!);
         Assert.Equal("base64", (string)second[2]!["content"]![0]!["content"]![1]!["source"]!["type"]!);
@@ -277,7 +277,7 @@ public sealed class GmailTests : TempFolderTest
         await gmail.SendAsync(new MailDraft(["a@example.com", "b@example.com"], subject, "Привет!", [MediaItem.FromPath(file)!]));
         await gmail.SendAsync(new MailDraft(["a@example.com"], "", "", []));
 
-        Assert.Equal(3, web.Requests.Count); // Токен запрошен один раз.
+        Assert.Equal(3, web.Requests.Count); // The token is requested once.
         var request = web.Requests[1];
         Assert.Equal("Bearer at", request.Headers["Authorization"]);
         Assert.Equal("message/rfc822", request.Headers["Content-Type"]);
@@ -454,7 +454,7 @@ public sealed class BluetoothTests : TempFolderTest
     }
 }
 
-/// <summary>Отвечает заготовленными ответами по порядку и запоминает запросы.</summary>
+/// <summary>Answers with prepared responses in order and remembers the requests.</summary>
 internal sealed class FakeWeb(params (int Status, string Body)[] answers) : HttpMessageHandler
 {
     public List<(Dictionary<string, string> Headers, string Body)> Requests { get; } = [];
@@ -462,7 +462,7 @@ internal sealed class FakeWeb(params (int Status, string Body)[] answers) : Http
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
-        _ = request.Content?.Headers.ContentLength; // Заголовок появляется после обращения к нему.
+        _ = request.Content?.Headers.ContentLength; // The header appears after it is accessed.
         Requests.Add((request.Headers.Concat(request.Content?.Headers.AsEnumerable() ?? []).ToDictionary(h => h.Key, h => string.Join(",", h.Value)), body));
         var (status, text) = answers[Requests.Count - 1];
         return new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent(text) };

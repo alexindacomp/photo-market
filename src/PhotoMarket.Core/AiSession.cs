@@ -3,7 +3,7 @@ using Microsoft.ML.OnnxRuntime;
 
 namespace PhotoMarket.Core;
 
-/// <summary>Загруженная модель с одним входом и одним выходом. Считает на видеокарте, а если не выходит, на процессоре.</summary>
+/// <summary>A loaded model with one input and one output. Runs on the graphics card, or on the processor if that fails.</summary>
 internal sealed partial class AiSession : IDisposable
 {
     private readonly string _path;
@@ -36,7 +36,7 @@ internal sealed partial class AiSession : IDisposable
         }
         catch (OnnxRuntimeException) when (_onGpu && !ct.IsCancellationRequested)
         {
-            // Видеокарте не хватило памяти или драйвер её сбросил. Результат от этого не меняется, только время.
+            // The graphics card ran out of memory or the driver reset it. This does not change the result, only the time.
             _session.Dispose();
             _onGpu = false;
             EnsureMemory(_needs.CpuCommit, _needs.CpuPhysical);
@@ -69,7 +69,7 @@ internal sealed partial class AiSession : IDisposable
         using var options = new SessionOptions { LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_FATAL, EnableMemoryPattern = false };
         if (gpu)
         {
-            // Оптимизация графа на процессоре ускоряет, а на видеокарте вчетверо поднимает расход памяти большой модели.
+            // Graph optimization speeds up the processor, but on a graphics card it makes a large model use four times more memory.
             options.GraphOptimizationLevel = GraphOptimizationLevel.ORT_DISABLE_ALL;
             options.AppendExecutionProvider("DML", new Dictionary<string, string>
             {
@@ -79,7 +79,7 @@ internal sealed partial class AiSession : IDisposable
         }
         else
         {
-            options.EnableCpuMemArena = false; // Иначе память растёт от запуска к запуску.
+            options.EnableCpuMemArena = false; // Otherwise memory grows from run to run.
         }
         return new InferenceSession(_path, options);
     }
@@ -106,5 +106,5 @@ internal sealed partial class AiSession : IDisposable
     }
 }
 
-/// <summary>Сколько свободной памяти в байтах нужно модели. Commit включает файл подкачки.</summary>
+/// <summary>How much free memory in bytes the model needs. Commit includes the page file.</summary>
 internal sealed record AiNeeds(long GpuCommit, long CpuCommit, long CpuPhysical);

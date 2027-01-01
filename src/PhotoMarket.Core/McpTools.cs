@@ -7,8 +7,8 @@ using ModelContextProtocol.Protocol;
 namespace PhotoMarket.Core;
 
 /// <summary>
-/// Инструменты из MCP-сервера программы. Ассистент внутри окна получает те же возможности и те же ограничения,
-/// что Claude Desktop и ChatGPT.
+/// Tools from the program's MCP server. The assistant in the window gets the same abilities and the same limits
+/// as Claude Desktop and ChatGPT.
 /// </summary>
 public sealed class McpTools : IAssistantTools, IAsyncDisposable
 {
@@ -24,7 +24,7 @@ public sealed class McpTools : IAssistantTools, IAsyncDisposable
 
     public IReadOnlyList<AssistantTool> Tools { get; }
 
-    /// <param name="server">Путь к PhotoMarket.Mcp.exe.</param>
+    /// <param name="server">Path to PhotoMarket.Mcp.exe.</param>
     public static async Task<McpTools> StartAsync(
         string server, IReadOnlyDictionary<string, string> environment, CancellationToken ct = default)
     {
@@ -65,7 +65,7 @@ public sealed class McpTools : IAssistantTools, IAsyncDisposable
         }
         catch (McpException ex)
         {
-            // Claude увидит причину и исправит вызов.
+            // Claude will see the reason and correct the call.
             return new AssistantToolResult(new JsonArray(new JsonObject { ["type"] = "text", ["text"] = ex.Message }), IsError: true);
         }
         catch (IOException ex)

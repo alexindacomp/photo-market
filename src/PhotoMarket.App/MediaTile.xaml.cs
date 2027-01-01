@@ -8,8 +8,8 @@ using Windows.Storage.FileProperties;
 namespace PhotoMarket.App;
 
 /// <summary>
-/// Плитка файла в галерее. Это отдельный элемент, а не разметка в шаблоне списка: в сборке Native AOT
-/// приведения вида «корень шаблона is Grid» всегда ложны, а собственный тип распознаётся надёжно.
+/// A file tile in the gallery. It is a separate control and not markup in the list template: in a Native AOT build
+/// casts like "template root is Grid" are always false, while a type of our own is recognized reliably.
 /// </summary>
 public sealed partial class MediaTile : UserControl
 {
@@ -19,7 +19,7 @@ public sealed partial class MediaTile : UserControl
 
     public MediaItem? Item { get; private set; }
 
-    /// <summary>Показывает файл. null освобождает плитку, которую прокрутили за край экрана.</summary>
+    /// <summary>Shows a file. null frees a tile that was scrolled off the screen.</summary>
     public async Task ShowAsync(MediaItem? item)
     {
         Item = item;
@@ -33,7 +33,7 @@ public sealed partial class MediaTile : UserControl
         try
         {
             var file = item.PhoneFile ?? await StorageFile.GetFileFromPathAsync(item.Path);
-            if (!ReferenceEquals(Item, item)) // Плитку уже прокрутили и отдали другому файлу.
+            if (!ReferenceEquals(Item, item)) // The tile was already scrolled away and given to another file.
                 return;
             var mode = item.Kind == MediaKind.Audio ? ThumbnailMode.MusicView : ThumbnailMode.SingleItem;
             using var thumbnail = await file.GetThumbnailAsync(mode, PreviewSize, ThumbnailOptions.ResizeThumbnail);
@@ -45,7 +45,7 @@ public sealed partial class MediaTile : UserControl
         }
         catch (Exception ex)
         {
-            // Файл исчез или превью нет: плитка остаётся с именем, это не повод прерывать работу.
+            // The file is gone or has no preview: the tile keeps its name, this is no reason to stop.
             Debug.WriteLine($"Превью {item.Path}: {ex.Message}");
         }
     }

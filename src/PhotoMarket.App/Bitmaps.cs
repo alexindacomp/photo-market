@@ -13,7 +13,7 @@ internal static class Bitmaps
         return bitmap;
     }
 
-    /// <param name="pixels">BGRA с цветами, умноженными на прозрачность: так их ждёт WinUI.</param>
+    /// <param name="pixels">BGRA with colors premultiplied by alpha, as WinUI expects.</param>
     public static void Write(WriteableBitmap bitmap, byte[] pixels)
     {
         using (var stream = bitmap.PixelBuffer.AsStream())

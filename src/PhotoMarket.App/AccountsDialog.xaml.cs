@@ -9,7 +9,7 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>Ключи API и вход в Gmail.</summary>
+/// <summary>API keys and the Gmail sign-in.</summary>
 public sealed partial class AccountsDialog : ContentDialog
 {
     private readonly ISecrets _secrets;
@@ -23,7 +23,7 @@ public sealed partial class AccountsDialog : ContentDialog
         _gmail = gmail;
         _window = window;
         InitializeComponent();
-        Closed += (_, _) => _closed.Cancel(); // Вход в Google больше некому показать.
+        Closed += (_, _) => _closed.Cancel(); // There is no one left to show the Google sign-in to.
         ShowKeys();
         ShowMail();
     }
@@ -100,7 +100,7 @@ public sealed partial class AccountsDialog : ContentDialog
             ? null
             : "Почта отключена здесь, но Google не подтвердил отзыв доступа. Отзовите его на странице myaccount.google.com/connections.");
 
-    /// <param name="action">Возвращает текст для пользователя или null, если достаточно обычного состояния.</param>
+    /// <param name="action">Returns text for the user, or null if the usual status is enough.</param>
     private async Task RunAsync(Func<Task<string?>> action)
     {
         PickClient.IsEnabled = SignIn.IsEnabled = SignOut.IsEnabled = false;

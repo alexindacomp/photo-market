@@ -5,21 +5,21 @@ using System.Text.Json.Nodes;
 
 namespace PhotoMarket.Core;
 
-/// <summary>Собирает файл расширения .mcpb, через который Claude Desktop подключает MCP-сервер программы.</summary>
+/// <summary>Builds the .mcpb extension file through which Claude Desktop connects the program's MCP server.</summary>
 public static class ClaudeExtension
 {
     public const string ServerFileName = "PhotoMarket.Mcp.exe";
 
     private static readonly string[] ServerFiles = [ServerFileName, "onnxruntime.dll", "DirectML.dll"];
 
-    // Кириллица остаётся читаемой, а не превращается в коды \u.
+    // Cyrillic stays readable instead of turning into \u codes.
     private static readonly JsonWriterOptions Indented = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
-    /// Сервер кладётся внутрь файла, потому что Claude копирует расширение к себе.
+    /// The server is placed inside the file because Claude copies the extension to its own folder.
     /// </summary>
-    /// <param name="programFolder">Папка с собранной программой.</param>
-    /// <param name="environment">Переменные среды для сервера: расширение не знает, где сендбокс и модели.</param>
+    /// <param name="programFolder">The folder with the built program.</param>
+    /// <param name="environment">Environment variables for the server: the extension does not know where the sandbox and models are.</param>
     public static void Create(string programFolder, string target, IReadOnlyDictionary<string, string> environment)
     {
         var temp = target + ".part";

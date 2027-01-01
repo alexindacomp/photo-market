@@ -28,10 +28,10 @@ public sealed partial class MailDialog : ContentDialog
         Closed += (_, _) => _closed.Cancel();
     }
 
-    /// <summary>Письмо ушло.</summary>
+    /// <summary>The message has been sent.</summary>
     public bool IsSent { get; private set; }
 
-    /// <summary>Окно закрыли посреди отправки, и неизвестно, успело ли письмо уйти.</summary>
+    /// <summary>The window was closed while sending, and it is unknown whether the message got through.</summary>
     public bool IsInterrupted => _sending && !IsSent;
 
     private void OnRecipientsChanged(object sender, TextChangedEventArgs e) => UpdateSendButton();
@@ -41,7 +41,7 @@ public sealed partial class MailDialog : ContentDialog
 
     private async void OnSend(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        args.Cancel = true; // Окно закроется само, когда Gmail примет письмо.
+        args.Cancel = true; // The window closes by itself when Gmail accepts the message.
         if (_sending || MailDraft.ParseRecipients(To.Text) is not { } recipients)
             return;
         SetSending(true);

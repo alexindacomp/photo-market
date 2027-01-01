@@ -55,7 +55,7 @@ public sealed class AiPixelsTests
     public void Cut_out_hides_the_background_only()
     {
         var source = Noise(40, 20);
-        var logits = Enumerable.Range(0, 64 * 64).Select(i => i % 64 < 32 ? 20f : -20f).ToArray(); // Объект слева.
+        var logits = Enumerable.Range(0, 64 * 64).Select(i => i % 64 < 32 ? 20f : -20f).ToArray(); // The subject is on the left.
 
         var result = AiPixels.CutOut(source, logits, 64);
 
@@ -75,7 +75,7 @@ public sealed class AiPixelsTests
     public void Resize_keeps_a_flat_color(int from, int to) =>
         Assert.All(AiPixels.Resize([.. Enumerable.Repeat(0.7f, from * 3)], from, 3, to, 2), v => Assert.Equal(0.7f, v, 4));
 
-    /// <summary>Повторяет каждый пиксель 4×4 раза, как модель, которая ничего не дорисовывает.</summary>
+    /// <summary>Repeats each pixel 4×4 times, like a model that adds no detail of its own.</summary>
     private static float[] FakeModel(float[] input)
     {
         const int from = 512, to = 2048;
@@ -119,7 +119,7 @@ public sealed class AiModelStoreTests : TempFolderTest
     }
 
     [Theory]
-    [InlineData(600_000)] // Размер верный, содержимое чужое.
+    [InlineData(600_000)] // The size is right, the content is not.
     [InlineData(900_000)]
     [InlineData(100)]
     public async Task Wrong_file_is_rejected(int size)
@@ -158,7 +158,7 @@ public sealed class AiModelStoreTests : TempFolderTest
     }
 }
 
-/// <summary>Настоящие модели. Пропускаются, если их нет на компьютере.</summary>
+/// <summary>Real models. Skipped if they are not on the computer.</summary>
 public sealed class AiToolsTests : TempFolderTest
 {
     private static readonly AiModelStore Models = new(AiModelStore.DefaultFolder);
@@ -277,7 +277,7 @@ public sealed class McpServerTests : TempFolderTest
     public async Task Nothing_outside_the_sandbox_is_available(string tool, string parameter)
     {
         var secret = await TestPhotos.CreateAsync(Device, "secret.jpg", 10, 10);
-        await using var session = await StartAsync(Device + "2"); // Похожее имя папки не должно открывать соседнюю.
+        await using var session = await StartAsync(Device + "2"); // A similar folder name must not open the neighboring folder.
         var relative = Path.GetRelativePath(Sandbox.Root, secret.Path);
 
         foreach (var path in new[] { secret.Path, relative, @"\\server\share\a.jpg", @"C:\Windows\Web\Screen\img100.jpg", $"{Sandbox.Root}2\\a.jpg" })

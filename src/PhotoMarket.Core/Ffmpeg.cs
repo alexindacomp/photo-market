@@ -22,7 +22,7 @@ public sealed partial class Ffmpeg
 
     public string? Executable => _executable;
 
-    /// <summary>Берёт ffmpeg.exe из PHOTOMARKET_FFMPEG, иначе ищет рядом с программой, затем в PATH.</summary>
+    /// <summary>Takes ffmpeg.exe from PHOTOMARKET_FFMPEG, otherwise looks next to the program, then in PATH.</summary>
     public static Ffmpeg Locate()
     {
         if (Environment.GetEnvironmentVariable("PHOTOMARKET_FFMPEG") is { Length: > 0 } chosen && File.Exists(chosen))
@@ -44,7 +44,7 @@ public sealed partial class Ffmpeg
         }
         catch (MediaProcessingException) when (encoder != SoftwareEncoder)
         {
-            // Видеокарта не берёт часть размеров и форматов, процессор справляется с ними всегда.
+            // The graphics card does not accept some sizes and formats, the processor always handles them.
             await RunAsync(VideoArguments(source, target, level, SoftwareEncoder), report, ct);
         }
         return ".mp4";

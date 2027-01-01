@@ -13,17 +13,17 @@ public sealed record MediaItem(string Path, string Name, MediaKind Kind, long Si
 {
     public string SizeText => FileSize.Format(Size);
 
-    /// <summary>Файл на телефоне. У него нет обычного пути, поэтому <see cref="Path"/> служит только именем.</summary>
+    /// <summary>A file on a phone. It has no ordinary path, so <see cref="Path"/> serves only as a name.</summary>
     public StorageFile? PhoneFile { get; init; }
 
     public async Task<Stream> OpenReadAsync() => PhoneFile is null
         ? new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan)
         : (await PhoneFile.OpenReadAsync()).AsStreamForRead(1024 * 1024);
 
-    // Экранный диктор читает элементы списка через ToString.
+    // The screen reader reads list items through ToString.
     public override string ToString() => Name;
 
-    /// <summary>Возвращает null, если файла нет или это не медиафайл.</summary>
+    /// <summary>Returns null if the file does not exist or is not a media file.</summary>
     public static MediaItem? FromPath(string path)
     {
         var info = new FileInfo(path);
@@ -66,7 +66,7 @@ public static class MediaScanner
     private const int BatchSize = 256;
     private static readonly TimeSpan BatchInterval = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>Отдаёт найденные файлы пачками, чтобы большой диск показывался по мере обхода.</summary>
+    /// <summary>Returns the files found in batches, so that a large disk is shown while it is being scanned.</summary>
     public static async IAsyncEnumerable<IReadOnlyList<MediaItem>> ScanAsync(
         string root, [EnumeratorCancellation] CancellationToken ct = default)
     {

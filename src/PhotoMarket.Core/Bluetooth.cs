@@ -10,8 +10,8 @@ using Windows.Networking.Sockets;
 namespace PhotoMarket.Core;
 
 /// <summary>
-/// Принимает файлы, которые телефон отправляет через «Поделиться → Bluetooth». Работает, пока открыто окно приёма,
-/// и только с сопряжёнными устройствами.
+/// Receives files that a phone sends with Share → Bluetooth. Works while the receiving window is open,
+/// and only with paired devices.
 /// </summary>
 public sealed class BluetoothReceiver : IDisposable
 {
@@ -27,7 +27,7 @@ public sealed class BluetoothReceiver : IDisposable
         _listener.ConnectionReceived += async (_, args) => await ServeAsync(args.Socket);
     }
 
-    /// <exception cref="ServiceException">Bluetooth нет, он выключен или занят.</exception>
+    /// <exception cref="ServiceException">Bluetooth is missing, turned off or busy.</exception>
     public static async Task<BluetoothReceiver> StartAsync(ObexReceiver receiver)
     {
         try
@@ -66,7 +66,7 @@ public sealed class BluetoothReceiver : IDisposable
         }
         catch (COMException)
         {
-            // Приём не успел начаться или Bluetooth уже выключили.
+            // Receiving had not started yet, or Bluetooth is already turned off.
         }
         _listener.Dispose();
     }
@@ -74,7 +74,7 @@ public sealed class BluetoothReceiver : IDisposable
     private async Task ServeAsync(StreamSocket socket)
     {
         using (socket)
-        using (_stop.Token.Register(socket.Dispose)) // Чтение из сокета Windows само на отмену не реагирует.
+        using (_stop.Token.Register(socket.Dispose)) // Reading from a Windows socket does not react to cancellation by itself.
         {
             try
             {
@@ -82,13 +82,13 @@ public sealed class BluetoothReceiver : IDisposable
             }
             catch (Exception ex) when (ex is IOException or COMException or OperationCanceledException or ObjectDisposedException)
             {
-                // Телефон отключился или окно закрыли. Недокачанный временный файл уже удалён.
+                // The phone disconnected or the window was closed. The incomplete temporary file is already deleted.
             }
         }
     }
 }
 
-/// <summary>Принимающая сторона протокола OBEX Object Push, по которому телефоны передают файлы через Bluetooth.</summary>
+/// <summary>The receiving side of OBEX Object Push, the protocol phones use to send files over Bluetooth.</summary>
 public sealed class ObexReceiver(Sandbox sandbox)
 {
     private const byte Connect = 0x80, Disconnect = 0x81, Put = 0x02, PutFinal = 0x82, Abort = 0xFF;
@@ -96,10 +96,10 @@ public sealed class ObexReceiver(Sandbox sandbox)
         UnsupportedType = 0xCF, InternalError = 0xD0;
     private const byte NameHeader = 0x01, LengthHeader = 0xC3, TimeHeader = 0x44, TargetHeader = 0x46, BodyHeader = 0x48, EndOfBodyHeader = 0x49;
 
-    /// <summary>Вызывается в фоновом потоке для каждого файла, в том числе непринятого.</summary>
+    /// <summary>Raised on a background thread for every file, including rejected ones.</summary>
     public event Action<ImportResult>? Received;
 
-    /// <summary>Имя файла и принятая доля от 0 до 1. Доля равна null, если телефон не назвал размер.</summary>
+    /// <summary>The file name and the received fraction from 0 to 1. The fraction is null if the phone did not give the size.</summary>
     public event Action<string, double?>? Progress;
 
     public async Task ServeAsync(Stream input, Stream output, CancellationToken ct = default)
@@ -112,7 +112,7 @@ public sealed class ObexReceiver(Sandbox sandbox)
                 switch (code)
                 {
                     case Connect:
-                        // Поле Target означает запрос к другой службе, например к списку контактов.
+                        // The Target field means a request to another service, for example the contact list.
                         var foreign = data.Length < 4 || Headers(data.AsMemory(4)).Any(h => h.Id == TargetHeader);
                         await RespondAsync(output, foreign ? NotAcceptable : Success, [0x10, 0, 0xFF, 0xFF], ct);
                         break;
@@ -202,7 +202,7 @@ public sealed class ObexReceiver(Sandbox sandbox)
         return code;
     }
 
-    /// <returns>null, если телефон закрыл соединение.</returns>
+    /// <returns>null if the phone closed the connection.</returns>
     private static async Task<(byte Code, byte[] Data)?> ReadPacketAsync(Stream input, CancellationToken ct)
     {
         var head = new byte[3];
@@ -226,7 +226,7 @@ public sealed class ObexReceiver(Sandbox sandbox)
         await output.FlushAsync(ct);
     }
 
-    /// <summary>Два старших бита номера заголовка задают вид значения: строка, байты с длиной, 1 байт или 4 байта.</summary>
+    /// <summary>The two high bits of a header number set the kind of value: a string, bytes with a length, 1 byte or 4 bytes.</summary>
     private static IEnumerable<(byte Id, ReadOnlyMemory<byte> Value)> Headers(ReadOnlyMemory<byte> data)
     {
         while (data.Length > 0)

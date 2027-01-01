@@ -6,7 +6,7 @@ using PhotoMarket.Core;
 
 namespace PhotoMarket.App;
 
-/// <summary>Проверка обновлений при запуске и дальше каждые несколько часов.</summary>
+/// <summary>Checks for updates at startup and then every few hours.</summary>
 public sealed partial class MainWindow
 {
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromHours(6);
@@ -19,12 +19,12 @@ public sealed partial class MainWindow
         _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync();
         _updateTimer.Start();
         await CheckForUpdatesAsync();
-        await Task.Delay(TimeSpan.FromSeconds(3)); // Прежняя программа ещё закрывается и держит свои файлы.
+        await Task.Delay(TimeSpan.FromSeconds(3)); // The previous program is still closing and holding its files.
         if (await Task.Run(_updater.CleanUp))
             ViewModel.Notify($"Программа обновлена до версии {AppVersion.Text}.", InfoBarSeverity.Success);
     }
 
-    /// <summary>Тихая проверка: если сети нет, пользователя не беспокоит.</summary>
+    /// <summary>A quiet check: if there is no network, the user is not disturbed.</summary>
     private async Task CheckForUpdatesAsync()
     {
         try
@@ -46,7 +46,7 @@ public sealed partial class MainWindow
         VersionItem.Content = update is null ? $"Версия {AppVersion.Text}" : $"Обновить до {update.Version}";
         if (update is null)
             UpdateBar.IsOpen = false;
-        else if (isNew) // Закрытое уведомление о той же версии снова не появляется.
+        else if (isNew) // A dismissed notice about the same version does not appear again.
         {
             UpdateBar.Message = $"Вышла новая версия {update.Version}. У вас {AppVersion.Text}.";
             UpdateBar.IsOpen = true;
@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         }
         catch (Win32Exception ex)
         {
-            // Файлы уже новые, поэтому работать дальше в старой программе нельзя.
+            // The files are already new, so the old program must not keep running.
             ErrorLog.Write(ex);
         }
         Close();

@@ -5,7 +5,7 @@ using Windows.Storage;
 
 namespace PhotoMarket.App;
 
-/// <summary>Передаёт файлы другим программам: через меню «Поделиться» и буфер обмена.</summary>
+/// <summary>Passes files to other programs: through the Share menu and the clipboard.</summary>
 public sealed class FileSharing
 {
     private const int ClipboardBusy = unchecked((int)0x800401D0); // CLIPBRD_E_CANT_OPEN
@@ -38,7 +38,7 @@ public sealed class FileSharing
         var data = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         data.SetStorageItems(await ToStorageFilesAsync(items));
         await RetryWhileBusyAsync(() => Clipboard.SetContent(data));
-        await RetryWhileBusyAsync(Clipboard.Flush); // Файлы останутся в буфере и после закрытия программы.
+        await RetryWhileBusyAsync(Clipboard.Flush); // The files stay on the clipboard after the program is closed.
     }
 
     public static async Task CopyTextAsync(string text)
@@ -49,7 +49,7 @@ public sealed class FileSharing
         await RetryWhileBusyAsync(Clipboard.Flush);
     }
 
-    /// <summary>Буфер общий для всех программ, и менеджеры буфера ненадолго занимают его сразу после записи.</summary>
+    /// <summary>All programs share the clipboard, and clipboard managers briefly occupy it right after a write.</summary>
     private static async Task RetryWhileBusyAsync(Action action)
     {
         for (var attempt = 1; ; attempt++)

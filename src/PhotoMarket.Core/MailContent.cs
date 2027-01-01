@@ -7,8 +7,8 @@ namespace PhotoMarket.Core;
 
 public sealed record MailDraft(IReadOnlyList<string> To, string Subject, string Text, IReadOnlyList<MediaItem> Files)
 {
-    /// <summary>Разбирает адреса через запятую, точку с запятой или пробел.</summary>
-    /// <returns>null, если хотя бы один адрес написан неверно.</returns>
+    /// <summary>Parses addresses separated by commas, semicolons or spaces.</summary>
+    /// <returns>null if at least one address is invalid.</returns>
     public static IReadOnlyList<string>? ParseRecipients(string text)
     {
         var parts = text.Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries);
@@ -17,10 +17,10 @@ public sealed record MailDraft(IReadOnlyList<string> To, string Subject, string 
     }
 }
 
-/// <summary>Письмо в формате RFC 822. Вложения читаются с диска по мере отправки и не занимают память.</summary>
+/// <summary>A message in the RFC 822 format. Attachments are read from disk while sending and do not take up memory.</summary>
 internal sealed class MailContent : HttpContent
 {
-    private const int LineBytes = 57; // Даёт строку base64 из 76 символов.
+    private const int LineBytes = 57; // Gives a base64 line of 76 characters.
     private const int BlockBytes = LineBytes * 1024;
 
     private readonly List<(byte[] Header, MediaItem? File)> _parts = [];
@@ -88,7 +88,7 @@ internal sealed class MailContent : HttpContent
 
     private static long EncodedSize(long size) => (size + 2) / 3 * 4 + (size + LineBytes - 1) / LineBytes * 2;
 
-    /// <summary>Кодирует тему по RFC 2047 кусками до 75 символов, не разрывая символы. Переводы строк убираются.</summary>
+    /// <summary>Encodes the subject by RFC 2047 in pieces of up to 75 characters without splitting characters. Line breaks are removed.</summary>
     private static string EncodeWords(string text)
     {
         var words = new List<string>();

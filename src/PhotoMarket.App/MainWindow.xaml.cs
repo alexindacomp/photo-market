@@ -35,7 +35,7 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "PhotoMarket.ico")); // Для панели задач и Alt+Tab.
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "PhotoMarket.ico")); // For the taskbar and Alt+Tab.
         var scale = GetDpiScale();
         AppWindow.Resize(new SizeInt32((int)(1200 * scale), (int)(780 * scale)));
         var presenter = OverlappedPresenter.Create();
@@ -78,7 +78,7 @@ public sealed partial class MainWindow : Window
     private double GetDpiScale() =>
         NativeMethods.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
 
-    /// <summary>Приводит пункты меню одного вида устройств к списку подключённых.</summary>
+    /// <summary>Brings the menu items of one kind of device in line with the list of connected ones.</summary>
     private void ShowDevices<T>(IReadOnlyList<T> devices, Func<T, string> name, Func<T, string> glyph) where T : class
     {
         var shown = Nav.MenuItems.OfType<NavigationViewItem>().Where(i => i.Tag is T).ToList();
@@ -116,7 +116,7 @@ public sealed partial class MainWindow : Window
 
     private void SelectItems(IReadOnlyList<MediaItem> items)
     {
-        // Сендбокс уже загружен, поэтому пункт меню меняется без повторного чтения папки.
+        // The sandbox is already loaded, so the menu item changes without reading the folder again.
         _openedByViewModel = true;
         Nav.SelectedItem = SandboxItem;
         _openedByViewModel = false;
@@ -184,7 +184,7 @@ public sealed partial class MainWindow : Window
             await OpenUpdateAsync();
     }
 
-    /// <summary>Настройки для MCP-сервера, чтобы он работал с теми же папками, что и окно.</summary>
+    /// <summary>Settings that make the MCP server work with the same folders as the window.</summary>
     private Dictionary<string, string> GetServerEnvironment()
     {
         var environment = new Dictionary<string, string>
@@ -200,7 +200,7 @@ public sealed partial class MainWindow : Window
     private async Task ShowAccountsAsync() =>
         await new AccountsDialog(_secrets, _gmail, AppWindow.Id) { XamlRoot = Root.XamlRoot }.ShowAsync();
 
-    /// <summary>Возвращает ключ, а если его ещё нет, сначала открывает окно настройки.</summary>
+    /// <summary>Returns the key. If there is none yet, opens the settings window first.</summary>
     private async Task<string?> GetKeyAsync(Secret secret)
     {
         if (_secrets[secret] is null)
@@ -302,7 +302,7 @@ public sealed partial class MainWindow : Window
         CollectGarbage();
     }
 
-    /// <summary>Кадры полного размера занимают сотни мегабайт, и сама среда вернула бы их системе нескоро.</summary>
+    /// <summary>Full-size frames take hundreds of megabytes, and the runtime would be slow to return them to the system.</summary>
     private static void CollectGarbage() =>
         Task.Run(() => GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true));
 
@@ -320,7 +320,7 @@ public sealed partial class MainWindow : Window
             ViewModel.Notify($"Не удалось открыть фото. {ex.Message}", InfoBarSeverity.Error);
             return;
         }
-        if (EditorHost.Child is not null) // Кнопку успели нажать дважды.
+        if (EditorHost.Child is not null) // The button was pressed twice.
             return;
         editor.Finished += async path =>
         {
@@ -395,7 +395,7 @@ public sealed partial class MainWindow : Window
         }
         try
         {
-            // У события нет отсрочки, а мессенджеры ждут готовые файлы сразу, поэтому ждём здесь.
+            // The event has no deferral, and messengers expect finished files at once, so we wait here.
             var files = e.Items.OfType<MediaItem>().ToList();
             e.Data.SetStorageItems(Task.Run(() => FileSharing.ToStorageFilesAsync(files)).GetAwaiter().GetResult());
             e.Data.RequestedOperation = DataPackageOperation.Copy;

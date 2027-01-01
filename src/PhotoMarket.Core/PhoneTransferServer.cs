@@ -13,7 +13,7 @@ public sealed record LanAddress(string Name, IPAddress Address)
 {
     public override string ToString() => $"{Name} ({Address})";
 
-    /// <summary>Сети, через которые компьютер виден телефону. Wi-Fi идёт первым.</summary>
+    /// <summary>Networks through which a phone can see the computer. Wi-Fi comes first.</summary>
     public static IReadOnlyList<LanAddress> GetAll() =>
     [
         .. NetworkInterface.GetAllNetworkInterfaces()
@@ -30,7 +30,7 @@ public sealed record LanAddress(string Name, IPAddress Address)
 
 public static class QrImage
 {
-    /// <summary>Рисует QR-код с белыми полями. Каждый модуль занимает <paramref name="moduleSize"/> пикселей.</summary>
+    /// <summary>Draws a QR code with white margins. Each module takes <paramref name="moduleSize"/> pixels.</summary>
     public static PixelImage Create(string text, int moduleSize)
     {
         using var generator = new QRCodeGenerator();
@@ -49,8 +49,8 @@ public static class QrImage
 }
 
 /// <summary>
-/// Страница для телефона в домашней сети: принимает файлы в сендбокс и отдаёт выбранные на компьютере.
-/// Работает, пока открыто окно передачи. В адресе есть случайный ключ, без него сервер отвечает 404.
+/// A page for a phone on the home network: receives files into the sandbox and gives out the ones selected on the computer.
+/// Works while the transfer window is open. The address contains a random key, without it the server answers 404.
 /// </summary>
 public sealed class PhoneTransferServer : IAsyncDisposable
 {
@@ -65,7 +65,7 @@ public sealed class PhoneTransferServer : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _accepting;
 
-    /// <param name="shared">Файлы с компьютера, которые телефон сможет скачать.</param>
+    /// <param name="shared">Files from the computer that the phone can download.</param>
     public PhoneTransferServer(Sandbox sandbox, IPAddress address, IReadOnlyList<MediaItem> shared)
     {
         _sandbox = sandbox;
@@ -76,7 +76,7 @@ public sealed class PhoneTransferServer : IAsyncDisposable
         _accepting = AcceptAsync();
     }
 
-    /// <summary>Вызывается в фоновом потоке для каждого принятого файла.</summary>
+    /// <summary>Raised on a background thread for every received file.</summary>
     public event Action<ImportResult>? Received;
 
     public Uri Url { get; }
@@ -102,7 +102,7 @@ public sealed class PhoneTransferServer : IAsyncDisposable
             }
             catch (SocketException) when (!_stop.IsCancellationRequested)
             {
-                // Телефон разорвал соединение до того, как мы его приняли.
+                // The phone dropped the connection before we accepted it.
             }
             catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
             {
@@ -120,14 +120,14 @@ public sealed class PhoneTransferServer : IAsyncDisposable
             {
                 idle.CancelAfter(IdleTimeout);
                 await using var stream = client.GetStream();
-                // Буфер нужен только чтению: общий не даёт отвечать, пока в нём лежит непрочитанное.
+                // Only reading needs a buffer: a shared one prevents answering while it holds unread data.
                 var input = new BufferedStream(stream, BufferSize);
                 if (await ReadRequestAsync(input, idle.Token) is { } request)
                     await RouteAsync(request, input, stream, idle);
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or UnauthorizedAccessException or COMException)
             {
-                // Телефон ушёл из сети или передачу закрыли. Недокачанный временный файл уже удалён.
+                // The phone left the network or the transfer was closed. The incomplete temporary file is already deleted.
             }
         }
     }
@@ -137,7 +137,7 @@ public sealed class PhoneTransferServer : IAsyncDisposable
         var (path, query) = request.Target.IndexOf('?') is var q and >= 0
             ? (request.Target[..q], request.Target[(q + 1)..])
             : (request.Target, "");
-        var parts = path.Split('/', StringSplitOptions.None); // "", ключ, действие, параметр
+        var parts = path.Split('/', StringSplitOptions.None); // "", key, action, parameter
         if (parts.Length < 3 || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(parts[1]), Encoding.UTF8.GetBytes(_token)))
         {
             await RespondAsync(stream, 404, "Не найдено", idle.Token);
@@ -207,7 +207,7 @@ public sealed class PhoneTransferServer : IAsyncDisposable
             await Sandbox.DeleteTempAsync(temp);
         }
 
-        // Браузер покажет причину отказа, только если дать ему досылать файл до конца.
+        // The browser shows the reason for a refusal only if it is allowed to finish sending the file.
         async Task RejectAsync(int status, string text)
         {
             if (!request.ExpectsContinue)
@@ -230,7 +230,7 @@ public sealed class PhoneTransferServer : IAsyncDisposable
         var buffer = new byte[BufferSize];
         while (length > 0)
         {
-            idle.CancelAfter(IdleTimeout); // Ограничена пауза, а не вся передача: большое видео идёт долго.
+            idle.CancelAfter(IdleTimeout); // The pause is limited, not the whole transfer: a large video takes a long time.
             var read = await from.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, length)), idle.Token);
             if (read == 0)
                 throw new EndOfStreamException();
@@ -299,7 +299,7 @@ public sealed class PhoneTransferServer : IAsyncDisposable
         return values;
     }
 
-    /// <summary>Имя приходит по сети, поэтому из него убираются папки, запрещённые символы и имена вроде CON.</summary>
+    /// <summary>The name comes from the network, so folders, forbidden characters and names like CON are removed from it.</summary>
     internal static string SafeFileName(string name)
     {
         name = name[(name.LastIndexOfAny(['/', '\\']) + 1)..];

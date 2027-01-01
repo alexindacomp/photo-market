@@ -59,7 +59,7 @@ public sealed class CropTests
 
 public sealed class PhotoEditorTests : TempFolderTest
 {
-    // Каждый пиксель 3×2 получает свой номер в синем канале:  0 1 2 / 3 4 5
+    // Each pixel of the 3×2 image gets its number in the blue channel:  0 1 2 / 3 4 5
     private static readonly PixelImage Numbered = new(3, 2, [.. Enumerable.Range(0, 6).SelectMany(i => new byte[] { (byte)i, 0, 0, 255 })]);
 
     public static TheoryData<string, int[], int> Turns => new()
@@ -96,7 +96,7 @@ public sealed class PhotoEditorTests : TempFolderTest
     [InlineData("RML")]
     public void Crop_follows_the_same_part_of_the_photo(string steps)
     {
-        var start = new PhotoEdit { Crop = new CropRect(2.0 / 3, 0, 1.0 / 3, 0.5) }; // пиксель номер 2
+        var start = new PhotoEdit { Crop = new CropRect(2.0 / 3, 0, 1.0 / 3, 0.5) }; // pixel number 2
 
         var edit = Apply(steps, start);
         var result = PhotoEditor.Transform(Numbered, edit, edit.Crop);
@@ -174,7 +174,7 @@ public sealed class PhotoEditorTests : TempFolderTest
         Assert.Equal(80, fontSize);
         Assert.Equal("photo (правка).jpg", Path.GetFileName(path));
         int At(int x, int y) => result.Pixels[(y * 600 + x) * 4];
-        Assert.InRange(At(300, 400), 245, 255); // Надпись в центре кадра.
+        Assert.InRange(At(300, 400), 245, 255); // The label is in the center of the crop.
         Assert.InRange(At(300, 200), 35, 45);
         Assert.Equal(before, File.ReadAllBytes(source));
     }
@@ -223,7 +223,7 @@ public sealed class PhotoEditorTests : TempFolderTest
     }
 }
 
-/// <summary>Телефон заменяет обычная папка: код работает с тем же StorageFolder, что приходит от устройства.</summary>
+/// <summary>An ordinary folder stands in for the phone: the code works with the same StorageFolder that a device gives.</summary>
 public sealed class PhoneTests : TempFolderTest
 {
     [Fact]

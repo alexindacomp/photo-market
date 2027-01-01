@@ -1,6 +1,6 @@
 namespace PhotoMarket.App;
 
-/// <summary>Журнал непредвиденных ошибок. Windows сохраняет только код 0xC000027B, по нему причину не найти.</summary>
+/// <summary>Log of unexpected errors. Windows keeps only the code 0xC000027B, which does not reveal the cause.</summary>
 internal static class ErrorLog
 {
     public static string FilePath { get; } = Path.Combine(

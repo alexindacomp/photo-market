@@ -7,18 +7,18 @@ namespace PhotoMarket.Core;
 
 public static class AppVersion
 {
-    /// <summary>Версия программы. Задаётся один раз, в Directory.Build.props.</summary>
+    /// <summary>The program version. Set once, in Directory.Build.props.</summary>
     public static Version Current { get; } = typeof(AppVersion).Assembly.GetName().Version!;
 
     public static string Text => Current.ToString(3);
 }
 
-/// <param name="Notes">Что нового, обычным текстом.</param>
+/// <param name="Notes">What is new, as plain text.</param>
 public sealed record AppUpdate(Version Version, string Notes, Uri Download, long Size, string Sha256);
 
-/// <summary>Находит новую версию в релизах GitHub и ставит её поверх текущей.</summary>
-/// <param name="folder">Папка программы.</param>
-/// <param name="source">Другой адрес последнего релиза, для проверки обновлений без GitHub.</param>
+/// <summary>Finds a new version in GitHub releases and installs it over the current one.</summary>
+/// <param name="folder">The program's folder.</param>
+/// <param name="source">Another address of the latest release, for testing updates without GitHub.</param>
 public sealed class Updater(string folder, Version current, HttpMessageHandler? handler = null, Uri? source = null)
 {
     public const string AssetName = "PhotoMarket-win-x64.zip";
@@ -29,7 +29,7 @@ public sealed class Updater(string folder, Version current, HttpMessageHandler? 
     public static Uri? CustomSource =>
         Uri.TryCreate(Environment.GetEnvironmentVariable("PHOTOMARKET_UPDATES"), UriKind.Absolute, out var url) ? url : null;
 
-    // Внутри папки программы, чтобы файлы перемещались в пределах одного диска: это мгновенно.
+    // Inside the program's folder, so that files are moved within one disk, which is instant.
     private readonly string _work = Path.Combine(folder, ".update");
 
     private readonly Lock _gate = new();
@@ -39,8 +39,8 @@ public sealed class Updater(string folder, Version current, HttpMessageHandler? 
     private string OldFiles => Path.Combine(_work, "old");
     private string Marker => Path.Combine(_work, "installed");
 
-    /// <returns>null, если установлена последняя версия.</returns>
-    /// <exception cref="ServiceException">GitHub недоступен или ответил непонятно.</exception>
+    /// <returns>null if the latest version is installed.</returns>
+    /// <exception cref="ServiceException">GitHub is unavailable or gave an unclear answer.</exception>
     public async Task<AppUpdate?> CheckAsync(CancellationToken ct = default)
     {
         using var http = new HttpClient(handler ?? new SocketsHttpHandler(), disposeHandler: handler is null) { Timeout = TimeSpan.FromSeconds(30) };
@@ -64,11 +64,11 @@ public sealed class Updater(string folder, Version current, HttpMessageHandler? 
     }
 
     /// <summary>
-    /// Скачивает версию, проверяет её и ставит на место текущей. Если что-то пошло не так, возвращает прежние файлы.
-    /// Запущенную программу Windows не даёт перезаписать, но даёт переместить, поэтому отдельный установщик не нужен.
-    /// После этого программу надо сразу перезапустить.
+    /// Downloads a version, verifies it and puts it in place of the current one. If something goes wrong, brings the old files back.
+    /// Windows does not allow overwriting a running program but allows moving it, so no separate installer is needed.
+    /// The program must be restarted right after this.
     /// </summary>
-    /// <param name="progress">Доля от 0 до 1.</param>
+    /// <param name="progress">A fraction from 0 to 1.</param>
     public async Task InstallAsync(AppUpdate update, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         lock (_gate)
@@ -110,12 +110,12 @@ public sealed class Updater(string folder, Version current, HttpMessageHandler? 
         }
     }
 
-    /// <summary>Убирает прежнюю версию после обновления. Файлы, которые ещё заняты, удалятся при следующем запуске.</summary>
-    /// <returns>true, если программу только что обновили.</returns>
+    /// <summary>Removes the previous version after an update. Files that are still in use are deleted at the next start.</summary>
+    /// <returns>true if the program has just been updated.</returns>
     public bool CleanUp()
     {
         lock (_gate)
-            return !_installing && CleanWorkFolder(); // Иначе уборка при запуске удалит обновление, которое уже ставится.
+            return !_installing && CleanWorkFolder(); // Otherwise the cleanup at startup would delete an update that is being installed.
     }
 
     private bool CleanWorkFolder()
@@ -131,13 +131,13 @@ public sealed class Updater(string folder, Version current, HttpMessageHandler? 
         return updated;
     }
 
-    /// <summary>Меняет файлы местами. Чужие файлы в папке, например ffmpeg.exe, не трогает.</summary>
+    /// <summary>Swaps the files. Other files in the folder, such as ffmpeg.exe, are left alone.</summary>
     private void Swap()
     {
         var moves = new Stack<(string From, string To)>();
         try
         {
-            // Прежние файлы от прошлого раза могли остаться занятыми, поэтому папка каждый раз новая.
+            // Old files from the last time may still be in use, so the folder is new every time.
             var old = Path.Combine(OldFiles, Guid.NewGuid().ToString("N"));
             foreach (var file in Directory.GetFiles(NewFiles, "*", SearchOption.AllDirectories))
             {

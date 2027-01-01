@@ -1,11 +1,11 @@
 namespace PhotoMarket.Core;
 
-/// <summary>Применяет правки к пикселям. Работает на процессоре во все потоки, видеокарта не нужна.</summary>
+/// <summary>Applies edits to pixels. Runs on all processor threads and does not need a graphics card.</summary>
 public static class PhotoEditor
 {
     private const int JpegQuality = 92;
 
-    /// <summary>Поворачивает, отражает и вырезает кадр за один проход.</summary>
+    /// <summary>Rotates, flips and crops in one pass.</summary>
     public static PixelImage Transform(PixelImage source, PhotoEdit edit, CropRect crop)
     {
         var (fullWidth, fullHeight) = edit.SwapsSides ? (source.Height, source.Width) : (source.Width, source.Height);
@@ -14,7 +14,7 @@ public static class PhotoEditor
         var width = Math.Clamp((int)Math.Round(crop.Right * fullWidth) - left, 1, fullWidth - left);
         var height = Math.Clamp((int)Math.Round(crop.Bottom * fullHeight) - top, 1, fullHeight - top);
 
-        // Индекс исходного пикселя линеен по x и y результата, поэтому хватает точки отсчёта и двух шагов.
+        // The index of a source pixel is linear in the x and y of the result, so an origin and two steps are enough.
         int Index(int x, int y)
         {
             if (edit.Mirrored)
@@ -44,7 +44,7 @@ public static class PhotoEditor
         return new PixelImage(width, height, result);
     }
 
-    /// <summary>Применяет свет и цвет. <paramref name="source"/> и <paramref name="target"/> могут совпадать.</summary>
+    /// <summary>Applies light and color. <paramref name="source"/> and <paramref name="target"/> may be the same.</summary>
     public static void Adjust(PixelImage source, byte[] target, PhotoEdit edit)
     {
         var red = BuildCurve(edit, 1 + 0.25 * edit.Warmth / 100);
@@ -74,7 +74,7 @@ public static class PhotoEditor
         });
     }
 
-    /// <summary>Накладывает картинку, цвета которой уже умножены на прозрачность. Края за пределами фото отрезаются.</summary>
+    /// <summary>Overlays an image whose colors are already premultiplied by alpha. Parts outside the photo are cut off.</summary>
     public static void Overlay(PixelImage target, PixelImage premultiplied, int left, int top)
     {
         for (var y = Math.Max(0, -top); y < premultiplied.Height && top + y < target.Height; y++)
@@ -98,9 +98,9 @@ public static class PhotoEditor
         }
     }
 
-    /// <summary>Сохраняет правленую копию в полном размере и возвращает её путь.</summary>
+    /// <summary>Saves an edited copy at full size and returns its path.</summary>
     /// <param name="renderCaption">
-    /// Рисует надпись шрифтом заданной высоты в пикселях. Вызывается в потоке вызывающего: текст рисует интерфейс.
+    /// Draws the label with a font of the given height in pixels. Called on the caller's thread: the interface draws the text.
     /// </param>
     public static async Task<string> SaveAsync(
         Sandbox sandbox, MediaItem item, PhotoEdit edit,
@@ -136,7 +136,7 @@ public static class PhotoEditor
 
     private static byte[] BuildCurve(PhotoEdit edit, double gain)
     {
-        // Яркость меняет гамму: чёрное и белое остаются на месте, детали в светах не выбиваются.
+        // Brightness changes the gamma: black and white stay in place and details in the highlights are not lost.
         var gamma = Math.Pow(2, -edit.Brightness / 100);
         var contrast = edit.Contrast >= 0 ? 1 + edit.Contrast / 100 : 1 + 0.7 * edit.Contrast / 100;
         var curve = new byte[256];

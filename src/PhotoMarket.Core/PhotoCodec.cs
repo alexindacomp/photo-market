@@ -5,7 +5,7 @@ using Windows.Storage;
 
 namespace PhotoMarket.Core;
 
-/// <param name="Pixels">BGRA по 8 бит, прозрачность не умножена на цвет.</param>
+/// <param name="Pixels">BGRA with 8 bits per channel, colors are not premultiplied by alpha.</param>
 public sealed record PixelImage(int Width, int Height, byte[] Pixels)
 {
     public bool HasTransparency()
@@ -19,14 +19,14 @@ public sealed record PixelImage(int Width, int Height, byte[] Pixels)
     }
 }
 
-/// <summary>Чтение и запись фото средствами Windows.</summary>
+/// <summary>Reads and writes photos with Windows components.</summary>
 public static class PhotoCodec
 {
     private const string DateTaken = "System.Photo.DateTaken";
     private const int WincodecErrorFacility = unchecked((int)0x88980000);
 
-    /// <summary>Читает фото с учётом поворота по EXIF.</summary>
-    /// <param name="maxSide">Предел длинной стороны, null оставляет исходный размер.</param>
+    /// <summary>Reads a photo and applies its EXIF rotation.</summary>
+    /// <param name="maxSide">Limit for the long side, null keeps the original size.</param>
     public static async Task<PixelImage> DecodeAsync(string source, int? maxSide, CancellationToken ct = default)
     {
         try
@@ -39,7 +39,7 @@ public static class PhotoCodec
         }
     }
 
-    /// <summary>Размер фото в пикселях с учётом поворота по EXIF.</summary>
+    /// <summary>The size of a photo in pixels with its EXIF rotation applied.</summary>
     public static async Task<(int Width, int Height)> ReadSizeAsync(string source, CancellationToken ct = default)
     {
         try
@@ -61,8 +61,8 @@ public static class PhotoCodec
         new("Windows не может прочитать это изображение. Возможно, нужен кодек HEIF или RAW из Microsoft Store.", ex);
 
     /// <summary>
-    /// Записывает фото и возвращает расширение: .png для прозрачных картинок, иначе .jpg.
-    /// Из метаданных исходника переносится только дата съёмки, поэтому координаты в копию не попадают.
+    /// Writes a photo and returns the extension: .png for transparent images, otherwise .jpg.
+    /// Only the date taken is carried over from the source metadata, so coordinates do not get into the copy.
     /// </summary>
     public static async Task<string> EncodeAsync(
         PixelImage image, string metadataSource, string target, int quality, CancellationToken ct = default)
@@ -115,18 +115,18 @@ public static class PhotoCodec
             BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, transform,
             ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb).AsTask(ct);
 
-        // Масштаб задаётся до поворота по EXIF, а пиксели приходят уже повёрнутыми.
+        // The scale is set before the EXIF rotation, but the pixels arrive already rotated.
         if (decoder.OrientedPixelWidth != decoder.PixelWidth)
             (width, height) = (height, width);
         return new PixelImage((int)width, (int)height, provider.DetachPixelData());
     }
 
-    // BitmapDecoder.GetPropertiesAsync здесь не годится: он принимает коллекцию строк,
-    // а сборка Native AOT не может передать её в Windows API.
+    // BitmapDecoder.GetPropertiesAsync does not work here: it takes a collection of strings,
+    // and a Native AOT build cannot pass one to the Windows API.
     private static async Task<DateTimeOffset?> ReadDateTakenAsync(string source)
     {
         var file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(source));
         var taken = (await file.Properties.GetImagePropertiesAsync()).DateTaken;
-        return taken.Year > 1800 ? taken : null; // Без EXIF Windows возвращает 1601 год.
+        return taken.Year > 1800 ? taken : null; // Without EXIF Windows returns the year 1601.
     }
 }
