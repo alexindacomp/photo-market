@@ -20,10 +20,10 @@ public sealed class SandboxWatcher : IDisposable
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(500);
         _timer.IsRepeating = false;
-        _timer.Tick += (_, _) => Flush();
+        _timer.Tick += (_, _) => SafeContext.Run(Flush);
         _watcher = new FileSystemWatcher(root) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName };
-        _watcher.Created += (_, e) => dispatcher.TryEnqueue(() => Add(e.FullPath));
-        _watcher.Renamed += (_, e) => dispatcher.TryEnqueue(() => Add(e.FullPath));
+        _watcher.Created += (_, e) => dispatcher.Post(() => Add(e.FullPath));
+        _watcher.Renamed += (_, e) => dispatcher.Post(() => Add(e.FullPath));
         _watcher.EnableRaisingEvents = true;
     }
 

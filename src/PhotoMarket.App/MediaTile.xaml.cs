@@ -17,6 +17,9 @@ public sealed partial class MediaTile : UserControl
 {
     private const uint PreviewSize = 256;
 
+    // Without a limit, requests of tiles that were scrolled past hold up the ones on the screen.
+    private static readonly SemaphoreSlim Slots = new(4);
+
     private SoftwareBitmapSource? _bitmap;
 
     public MediaTile() => InitializeComponent();
@@ -38,17 +41,11 @@ public sealed partial class MediaTile : UserControl
 
         try
         {
-            var file = item.PhoneFile ?? await StorageFile.GetFileFromPathAsync(item.Path);
-            if (!ReferenceEquals(Item, item)) // The tile was already scrolled away and given to another file.
-                return;
-            var mode = item.Kind == MediaKind.Audio ? ThumbnailMode.MusicView : ThumbnailMode.SingleItem;
-            using var thumbnail = await file.GetThumbnailAsync(mode, PreviewSize, ThumbnailOptions.ResizeThumbnail);
-            if (thumbnail is null || !ReferenceEquals(Item, item))
-                return;
-            // Not BitmapImage: with it WinUI closes the program with 0xC000027B on some large folders, and the error cannot be caught.
-            var decoder = await BitmapDecoder.CreateAsync(thumbnail);
-            using var pixels = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
-            if (!ReferenceEquals(Item, item))
+            // This method is called while WinUI lays the gallery out. A Windows call for a file, made right here, lets mouse
+            // events through while it waits, and WinUI closes the program when they arrive during layout (0xC000027B).
+            // The error cannot be caught, so everything about the file is done on a background thread.
+            using var pixels = await Task.Run(() => ReadPreviewAsync(item));
+            if (pixels is null || !ReferenceEquals(Item, item)) // The tile was already scrolled away and given to another file.
                 return;
             var bitmap = new SoftwareBitmapSource();
             await bitmap.SetBitmapAsync(pixels);
@@ -61,6 +58,28 @@ public sealed partial class MediaTile : UserControl
         {
             // The file is gone or has no preview: the tile keeps its name, this is no reason to stop.
             Debug.WriteLine($"Превью {item.Path}: {ex.Message}");
+        }
+    }
+
+    /// <returns>null if there is no preview or the tile no longer needs it.</returns>
+    private async Task<SoftwareBitmap?> ReadPreviewAsync(MediaItem item)
+    {
+        await Slots.WaitAsync();
+        try
+        {
+            if (!ReferenceEquals(Item, item))
+                return null;
+            var file = item.PhoneFile ?? await StorageFile.GetFileFromPathAsync(item.Path);
+            var mode = item.Kind == MediaKind.Audio ? ThumbnailMode.MusicView : ThumbnailMode.SingleItem;
+            using var thumbnail = await file.GetThumbnailAsync(mode, PreviewSize, ThumbnailOptions.ResizeThumbnail);
+            if (thumbnail is null || !ReferenceEquals(Item, item))
+                return null;
+            var decoder = await BitmapDecoder.CreateAsync(thumbnail);
+            return await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+        }
+        finally
+        {
+            Slots.Release();
         }
     }
 

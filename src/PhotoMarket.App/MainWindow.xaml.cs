@@ -52,13 +52,14 @@ public sealed partial class MainWindow : Window
             _ = _drives.RefreshAsync();
             _ = Task.Run(_phones.Refresh);
         });
-        _drives.Changed += drives => DispatcherQueue.TryEnqueue(() => ShowDevices<ExternalDrive>([.. drives.Select(Describe)]));
-        _phones.Changed += phones => DispatcherQueue.TryEnqueue(() => ShowDevices<Phone>([.. phones.Select(Describe)]));
+        _drives.Changed += drives => DispatcherQueue.Post(() => ShowDevices<ExternalDrive>([.. drives.Select(Describe)]));
+        _phones.Changed += phones => DispatcherQueue.Post(() => ShowDevices<Phone>([.. phones.Select(Describe)]));
         _drives.Start();
         _phones.Start();
 
         _watcher = new SandboxWatcher(_sandbox.Root, DispatcherQueue, ViewModel.AddNewFiles);
 
+        SafeContext.ErrorCaught += () => ViewModel.Notify("Последнее действие прервалось из-за ошибки. Программа работает дальше, подробности записаны в журнал.", InfoBarSeverity.Error);
         ViewModel.SelectRequested += SelectItems;
         ViewModel.SandboxOpened += FollowSandbox;
         ViewModel.PropertyChanged += OnViewModelChanged;

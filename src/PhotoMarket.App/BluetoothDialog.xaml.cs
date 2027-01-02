@@ -15,8 +15,8 @@ public sealed partial class BluetoothDialog : ContentDialog
     {
         InitializeComponent();
         _obex = new ObexReceiver(sandbox);
-        _obex.Received += result => DispatcherQueue.TryEnqueue(() => OnReceived(result));
-        _obex.Progress += (name, fraction) => DispatcherQueue.TryEnqueue(() => OnProgress(name, fraction));
+        _obex.Received += result => DispatcherQueue.Post(() => OnReceived(result));
+        _obex.Progress += (name, fraction) => DispatcherQueue.Post(() => OnProgress(name, fraction));
     }
 
     /// <summary>Shows the window and returns the paths of the received files.</summary>

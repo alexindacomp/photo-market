@@ -48,7 +48,7 @@ public sealed partial class PhoneTransferDialog : ContentDialog
         try
         {
             var server = new PhoneTransferServer(_sandbox, _networks[Network.SelectedIndex].Address, _shared);
-            server.Received += result => DispatcherQueue.TryEnqueue(() => OnReceived(result));
+            server.Received += result => DispatcherQueue.Post(() => OnReceived(result));
             _server = server;
             Code.Source = Bitmaps.Create(QrImage.Create(server.Url.AbsoluteUri, 8));
             Code.Visibility = Visibility.Visible;

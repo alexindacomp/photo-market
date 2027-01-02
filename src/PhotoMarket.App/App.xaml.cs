@@ -8,6 +8,7 @@ public partial class App : Application
 
     public App()
     {
+        SafeContext.Install();
         InitializeComponent();
         UnhandledException += (_, e) => ErrorLog.Write(e.Exception);
     }

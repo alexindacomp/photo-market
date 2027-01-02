@@ -2,6 +2,11 @@
 
 The section with the version number becomes the release description and is shown in the program's update window.
 
+## 1.2.1
+
+- Fixed the program closing while photos are scrolled or clicked, most often right after the start or in a large folder. 1.1.1 made this rarer but did not remove the cause.
+- An unexpected error no longer closes the program in most cases: it shows a message, goes on working and writes the details to `%LOCALAPPDATA%\PhotoMarket\errors.log`.
+
 ## 1.2.0
 
 - A new "Settings" item in the side panel with pages for Google, API keys, Claude and ChatGPT, AI models and updates. They replace the separate windows, and a download goes on while another page is open.
